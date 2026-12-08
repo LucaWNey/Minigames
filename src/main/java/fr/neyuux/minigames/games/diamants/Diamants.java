@@ -50,10 +50,20 @@ public class Diamants extends GameClass {
         return 1;
     }
 
+    @Override
+    public boolean canStart() {
+        return true;
+    }
 
-    public void startNewGame() {
+    @Override
+    public void start() {
         currentGame = new DiamantsGame(this);
         currentGame.start();
+    }
+
+    @Override
+    public void stop() {
+
     }
 
 }
