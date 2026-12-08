@@ -1,5 +1,6 @@
 package fr.neyuux.minigames;
 
+import fr.neyuux.minigames.items.CustomItemStack;
 import fr.neyuux.minigames.listeners.GlobalListener;
 import io.github.pr0methean.betterrandom.prng.Pcg64Random;
 import io.github.pr0methean.betterrandom.seed.DefaultSeedGenerator;
@@ -8,20 +9,19 @@ import net.minecraft.server.v1_8_R3.IChatBaseComponent;
 import net.minecraft.server.v1_8_R3.PacketPlayOutChat;
 import net.minecraft.server.v1_8_R3.PacketPlayOutPlayerListHeaderFooter;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
-import java.util.Objects;
 
 @Getter
 public class Plugin extends JavaPlugin {
 
     private static Plugin INSTANCE;
-    private static final String PREFIX = "§6§lMinigames §8§l» §r";
+    private static final String PREFIX_ARROW = " §8§l» §r";
     private static final String WORLD_NAME = "Minigames";
     public static final Pcg64Random RANDOM = new Pcg64Random(DefaultSeedGenerator.DEFAULT_SEED_GENERATOR);
 
@@ -40,6 +40,7 @@ public class Plugin extends JavaPlugin {
         this.world = Bukkit.getWorld(WORLD_NAME);
 
         new GlobalListener().register();
+        new CustomItemStack(Material.ACACIA_DOOR_ITEM).register();
 
         super.onEnable();
     }
@@ -49,11 +50,11 @@ public class Plugin extends JavaPlugin {
     }
 
     public static String getPrefix() {
-        return PREFIX;
+        return getInstance().getGameManager().getCurrentGame().getPrefix() + PREFIX_ARROW;
     }
 
     public static String getPrefixWithoutArrow() {
-        return PREFIX.substring(0, PREFIX.length() - 9);
+        return getInstance().getGameManager().getCurrentGame().getPrefix();
     }
 
 
@@ -78,7 +79,7 @@ public class Plugin extends JavaPlugin {
 
 
 
-    private static void sendPacket(Player player, Object packet) {
+    public static void sendPacket(Player player, Object packet) {
         try {
             Object handle = player.getClass().getMethod("getHandle").invoke(player);
             Object playerConnection = handle.getClass().getField("playerConnection").get(handle);
@@ -88,7 +89,7 @@ public class Plugin extends JavaPlugin {
         }
     }
 
-    private static Class<?> getNMSClass(String name) {
+    public static Class<?> getNMSClass(String name) {
         try {
             return Class.forName("net.minecraft.server."
                     + Bukkit.getServer().getClass().getPackage().getName().split("\\.")[3] + "." + name);
@@ -98,33 +99,6 @@ public class Plugin extends JavaPlugin {
         return null;
     }
 
-    public static void sendTitle(Player player, String title, String subtitle, int fadeInTime, int showTime, int fadeOutTime) {
-        try {
-            Object chatTitle = Objects.requireNonNull(getNMSClass("IChatBaseComponent")).getDeclaredClasses()[0].getMethod("a", String.class)
-                    .invoke(null, "{\"text\": \"" + title + "\"}");
-            Constructor<?> titleConstructor = Objects.requireNonNull(getNMSClass("PacketPlayOutTitle")).getConstructor(
-                    Objects.requireNonNull(getNMSClass("PacketPlayOutTitle")).getDeclaredClasses()[0], getNMSClass("IChatBaseComponent"),
-                    int.class, int.class, int.class);
-            Object packet = titleConstructor.newInstance(
-                    Objects.requireNonNull(getNMSClass("PacketPlayOutTitle")).getDeclaredClasses()[0].getField("TITLE").get(null), chatTitle,
-                    fadeInTime, showTime, fadeOutTime);
-
-            Object chatsTitle = Objects.requireNonNull(getNMSClass("IChatBaseComponent")).getDeclaredClasses()[0].getMethod("a", String.class)
-                    .invoke(null, "{\"text\": \"" + subtitle + "\"}");
-            Constructor<?> timingTitleConstructor = Objects.requireNonNull(getNMSClass("PacketPlayOutTitle")).getConstructor(
-                    Objects.requireNonNull(getNMSClass("PacketPlayOutTitle")).getDeclaredClasses()[0], getNMSClass("IChatBaseComponent"),
-                    int.class, int.class, int.class);
-            Object timingPacket = timingTitleConstructor.newInstance(
-                    Objects.requireNonNull(getNMSClass("PacketPlayOutTitle")).getDeclaredClasses()[0].getField("SUBTITLE").get(null), chatsTitle,
-                    fadeInTime, showTime, fadeOutTime);
-
-            sendPacket(player, packet);
-            sendPacket(player, timingPacket);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
-
 
     public static void sendActionBar(Player p, String message) {
         IChatBaseComponent cbc = IChatBaseComponent.ChatSerializer.a("{\"text\": \"" + message + "\"}");
@@ -132,5 +106,10 @@ public class Plugin extends JavaPlugin {
         try {
             ((CraftPlayer) p).getHandle().playerConnection.sendPacket(ppoc);
         } catch (NullPointerException e) {e.printStackTrace();}
+    }
+
+    public static void sendActionBarToAllPlayers(String msg) {
+        for (Player player : Bukkit.getOnlinePlayers())
+            sendActionBar(player, msg);
     }
 }
