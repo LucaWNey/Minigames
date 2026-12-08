@@ -6,8 +6,6 @@ import lombok.Setter;
 import lombok.ToString;
 import org.bukkit.entity.Player;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -15,14 +13,9 @@ import java.util.UUID;
 @ToString(callSuper = true)
 public class DPlayer extends GamePlayer {
 
-    @Getter @Setter
     private boolean advance = true;
-
-    @Getter
-    private int diamonds = 0;
-
-    @Getter
-    private final List<String> dangersMeets = new ArrayList<>();
+    private int chestDiamonds = 0;
+    private int pocketDiamonds = 0;
 
     public DPlayer(UUID playerUuid) {
         super(playerUuid);
@@ -32,27 +25,28 @@ public class DPlayer extends GamePlayer {
         super(player);
     }
 
-    public void addDiamonds(int amount)
-    {
+    public void addPocketDiamonds(int amount) {
         if (amount > 0) {
-            this.diamonds += amount;
+            this.pocketDiamonds += amount;
         }
     }
 
-    public void resetForNewRound()
-    {
+    public void bankDiamonds() {
+        this.chestDiamonds += this.pocketDiamonds;
+        this.pocketDiamonds = 0;
+    }
+
+    public void losePocketDiamonds() {
+        this.pocketDiamonds = 0;
+    }
+
+    public void resetForNewExpedition() {
         this.advance = true;
-        this.dangersMeets.clear();
+        this.pocketDiamonds = 0;
     }
 
-    public boolean hasMet(String danger)
-    {
-        return dangersMeets.contains(danger);
-    }
-
-    public void addDanger(String danger)
-    {
-        //condition ?
-        this.dangersMeets.add(danger);
+    public void resetForNewGame() {
+        this.chestDiamonds = 0;
+        this.resetForNewExpedition();
     }
 }

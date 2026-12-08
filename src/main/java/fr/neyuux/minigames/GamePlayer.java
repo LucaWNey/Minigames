@@ -55,9 +55,9 @@ public abstract class GamePlayer {
     }
 
     public boolean isOp() {
-        return op || this.getOfflinePlayer().isOp();
+        OfflinePlayer offlinePlayer = this.getOfflinePlayer();
+        return op || (offlinePlayer != null && offlinePlayer.isOp());
     }
-
     public String getName() {
         OfflinePlayer offlinePlayer = this.getOfflinePlayer();
         return (offlinePlayer == null ? "PlaceHolder" : offlinePlayer.getName());
@@ -73,8 +73,9 @@ public abstract class GamePlayer {
     }
 
     public void sendMessage(String message) {
-        if (this.isOnline())
-            Bukkit.getPlayer(this.playerUuid).sendMessage(message);
+        Player player = this.getPlayer();
+        if (player != null)
+            player.sendMessage(message);
         else
             this.waitingMessages.add(message);
     }

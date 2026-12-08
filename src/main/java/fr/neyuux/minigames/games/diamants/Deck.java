@@ -11,22 +11,21 @@ public class Deck {
 
     private final List<Card> deck = new ArrayList<>();
 
-    public void fillDefault()
-    {
+    public void fillDefault() {
         this.deck.clear();
         this.deck.addAll(Diamants.CONFIG.getDefaultDeck());
     }
 
-    public void shuffle()
-    {
+    public void addCards(List<Card> cards) {
+        this.deck.addAll(cards);
+    }
+
+    public void shuffle() {
         Collections.shuffle(deck, Plugin.RANDOM);
     }
 
-    public Card draw()
-    {
+    public Card draw() {
+        if (deck.isEmpty()) return null;
         return deck.remove(0);
     }
-
-
-
 }

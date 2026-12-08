@@ -86,9 +86,12 @@ public class CustomItemStack extends GameListener {
     public CustomItemStack setLoreLine(int line, String text) {
         ItemMeta meta = item.getItemMeta();
         List<String> lore = meta.getLore();
-        lore.set(line, text);
-        meta.setLore(lore);
-        item.setItemMeta(meta);
+        if (lore == null) lore = new ArrayList<>();
+        if (line >= 0 && line < lore.size()) {
+            lore.set(line, text);
+            meta.setLore(lore);
+            item.setItemMeta(meta);
+        }
         return this;
     }
 
@@ -202,10 +205,15 @@ public class CustomItemStack extends GameListener {
     @SuppressWarnings("deprecation")
     public boolean isCustomSimilar(ItemStack stack) {
         if (stack == null) return false;
-        else if (stack == item) return true;
-        else {
-            return item.getTypeId() == stack.getTypeId() && item.getDurability() == stack.getDurability() && item.hasItemMeta() == stack.hasItemMeta() && (!item.hasItemMeta() || !item.getItemMeta().hasLore() || !item.getItemMeta().hasDisplayName() || (item.getItemMeta().getDisplayName().equals(stack.getItemMeta().getDisplayName()) && item.getItemMeta().getLore().equals(stack.getItemMeta().getLore())));
-        }
+        if (stack == item) return true;
+        if (item.getTypeId() != stack.getTypeId() || item.getDurability() != stack.getDurability()) return false;
+        if (item.hasItemMeta() != stack.hasItemMeta()) return false;
+        if (!item.hasItemMeta()) return true;
+
+        ItemMeta m1 = item.getItemMeta();
+        ItemMeta m2 = stack.getItemMeta();
+        return Objects.equals(m1.getDisplayName(), m2.getDisplayName())
+                && Objects.equals(m1.getLore(), m2.getLore());
     }
 
 
@@ -260,6 +268,7 @@ public class CustomItemStack extends GameListener {
                 if (customitem.isCustomSimilar(item)) {
                     event.setCancelled(true);
                     customitem.use(human, event);
+                    return;
                 }
         } catch (ConcurrentModificationException ignored) {}
     }

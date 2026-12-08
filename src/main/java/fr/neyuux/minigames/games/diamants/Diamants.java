@@ -6,14 +6,19 @@ import fr.neyuux.minigames.GameListener;
 import fr.neyuux.minigames.GamePlayer;
 import fr.neyuux.minigames.Games;
 import fr.neyuux.minigames.games.diamants.inventories.DiamantsConfigInv;
+import fr.neyuux.minigames.interfaces.Teams;
+import fr.neyuux.minigames.teams.GameTeam;
 import lombok.Getter;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Getter
-public class Diamants extends GameClass {
+public class Diamants extends GameClass implements Teams {
 
     public static final DiamantsConfiguration CONFIG = new DiamantsConfiguration();
 
@@ -35,15 +40,22 @@ public class Diamants extends GameClass {
     }
 
     @Override
+    public Class<? extends GameTeam> getTeamClass() {
+        return DTeam.class;
+    }
+
+    @Override
     public Set<GameListener> getListeners() {
         return Collections.singleton(new DiamantsListener(this));
     }
 
     @Override
-    public void onEnable() {}
+    public void onEnable() {
+    }
 
     @Override
-    public void onDisable() {}
+    public void onDisable() {
+    }
 
     @Override
     public int getTeamsSize() {
@@ -63,7 +75,47 @@ public class Diamants extends GameClass {
 
     @Override
     public void stop() {
-
+        if (currentGame != null) {
+            currentGame.forceStop();
+            currentGame = null;
+        }
     }
 
+    @Override
+    public List<String> getScoreboardLines(GamePlayer gamePlayer) {
+        if (currentGame == null || !(gamePlayer instanceof DPlayer)) {
+            return super.getScoreboardLines(gamePlayer);
+        }
+
+        DPlayer dPlayer = (DPlayer) gamePlayer;
+        Expedition exp = currentGame.getCurrentExpedition();
+        List<String> lines = new ArrayList<>();
+
+        lines.add("");
+        lines.add("§fExpédition : §e" + currentGame.getCurrentExpeditionNumber() + "§7/§e" + CONFIG.getExpeditionsCount());
+        if (exp != null) {
+            lines.add("§fManche : §6#" + exp.getCurrentRound());
+        }
+        lines.add("");
+        lines.add("§fCoffre : §a" + dPlayer.getChestDiamonds() + " ◆");
+        lines.add("§fPoche : §b" + dPlayer.getPocketDiamonds() + " ◆");
+
+        if (exp != null) {
+            lines.add("§fChemin : §b" + exp.getDiamondsOnPath() + " ◆"
+                    + (exp.getTreasuresOnPath().isEmpty() ? "" : " §6+" + exp.getTreasuresOnPath().size() + "T"));
+            lines.add("");
+
+            if (exp.getDangersThisExpedition().isEmpty()) {
+                lines.add("§fDangers : §aAucun");
+            } else {
+                String dangers = exp.getDangersThisExpedition().stream()
+                        .map(d -> d.getType().name().substring(0, Math.min(3, d.getType().name().length())))
+                        .collect(Collectors.joining("§7, §c"));
+                lines.add("§fDangers (§c" + exp.getDangersThisExpedition().size() + "§f) : §c" + dangers);
+            }
+        }
+
+        lines.add("");
+        return lines;
+    }
 }

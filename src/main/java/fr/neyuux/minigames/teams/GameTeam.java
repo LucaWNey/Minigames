@@ -30,24 +30,28 @@ public abstract class GameTeam {
 
 
     public void join(GamePlayer player) {
-        this.players.forEach(gamePlayer -> gamePlayer.sendMessage(Plugin.getPrefix() + teamColor.getColor() + player.getName() + " a rejoint votre Èquipe !"));
+        if (this.players.contains(player)) return;
+
+        this.players.forEach(gamePlayer -> gamePlayer.sendMessage(Plugin.getPrefix() + teamColor.getColor() + player.getName() + " a rejoint votre √©quipe !"));
 
         player.setTeam(this);
         this.players.add(player);
 
-        player.sendMessage(Plugin.getPrefix() + teamColor.getColor() + "Vous avez rejoint l'Èquipe " + teamColor.getDisplayName() + " !");
+        player.sendMessage(Plugin.getPrefix() + teamColor.getColor() + "Vous avez rejoint l'√©quipe " + teamColor.getDisplayName() + " !");
     }
 
     public void leave(GamePlayer player) {
-        this.players.remove(player);
+        if (!this.players.remove(player)) return;
 
-        player.sendMessage(Plugin.getPrefix() + teamColor.getColor() + "Vous avez quittÈ l'Èquipe " + teamColor.getDisplayName() + " !");
+        player.setTeam(null);
+        player.sendMessage(Plugin.getPrefix() + teamColor.getColor() + "Vous avez quitt√© l'√©quipe " + teamColor.getDisplayName() + " !");
 
-        this.players.forEach(gamePlayer -> gamePlayer.sendMessage(Plugin.getPrefix() + teamColor.getColor() + player.getName() + " a quitte votre Èquipe !"));
+        this.players.forEach(gamePlayer -> gamePlayer.sendMessage(Plugin.getPrefix() + teamColor.getColor() + player.getName() + " a quitt√© votre √©quipe !"));
     }
 
     public void leaveAll() {
         for (GamePlayer player : new ArrayList<>(this.players)) {
+            player.setTeam(null);
             this.players.remove(player);
         }
     }

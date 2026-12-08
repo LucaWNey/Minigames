@@ -1,6 +1,8 @@
 package fr.neyuux.minigames;
 
 import fr.neyuux.minigames.enums.GameState;
+import fr.neyuux.minigames.items.GameSelectorItem;
+import fr.neyuux.minigames.items.OpComparatorItem;
 import fr.neyuux.minigames.tasks.WaitTask;
 import fr.neyuux.minigames.teams.GameTeamColor;
 import fr.neyuux.minigames.teams.TeamManager;
@@ -8,10 +10,13 @@ import fr.neyuux.minigames.utils.Title;
 import lombok.Getter;
 import lombok.Setter;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
 import javax.annotation.Nullable;
 import java.util.*;
@@ -20,53 +25,76 @@ import java.util.stream.Collectors;
 @Getter
 public class GameManager {
 
+    public static final int CONFIG_ITEM_SLOT = 6;
+
     private Games currentGame = Games.NONE;
 
-    @Getter
     @Setter
     private GameState currentState = GameState.WAITING;
 
-    @Getter
-    private BukkitTask startTask;
+    private WaitTask startTask;
 
     @Nullable
     private GameClass gameClass;
 
     private final List<GamePlayer> players = new ArrayList<>();
-    private final TeamManager teamManager = new TeamManager();
-
+    private final Set<GameListener> activeListeners = new HashSet<>();
+    private final TeamManager teamManager = new TeamManager(this);
 
     public void closeGame() {
-
-        if (this.gameClass == null)  {
-            Bukkit.broadcastMessage(Plugin.getPrefix() + "§cImpossible de fermer un jeu en étant au lobby !");
+        if (this.gameClass == null) {
+            Bukkit.broadcastMessage(Plugin.getPrefix() + "Â§cImpossible de fermer un jeu en Ã©tant au lobby !");
             return;
         }
 
-        this.gameClass.getListeners().forEach(GameListener::unregister);
-        Bukkit.getOnlinePlayers().forEach(player -> player.teleport(new Location(Plugin.getInstance().getWorld(), Games.NONE.getSpawnX(), Games.NONE.getSpawnY(), Games.NONE.getSpawnZ())));
+        this.cancelStart();
+        this.gameClass.stop();
+        this.gameClass.onDisable();
 
+        this.activeListeners.forEach(GameListener::unregister);
+        this.activeListeners.clear();
 
+        this.teamManager.clearTeams();
+        this.players.clear();
         GameTeamColor.resetNext();
+
         this.gameClass = null;
         this.currentGame = Games.NONE;
+        this.currentState = GameState.WAITING;
+
+        Bukkit.getOnlinePlayers().forEach(player -> {
+            this.processPlayer(player);
+            Plugin.updateTab(player);
+            Plugin.getInstance().getScoreboardManager().updateBoard(player);
+        });
     }
 
     public void launchGame(Games game) {
-
-        if (this.currentGame != null)  {
-            Bukkit.broadcastMessage(Plugin.getPrefix() + "§cImpossible de lancer un jeu sans être au lobby !");
+        if (this.currentGame != Games.NONE) {
+            Bukkit.broadcastMessage(Plugin.getPrefix() + "Â§cImpossible de lancer un jeu sans Ãªtre au lobby !");
             return;
         }
 
         try {
             this.gameClass = game.getClazz().newInstance();
-            this.gameClass.getListeners().forEach(GameListener::register);
+            this.currentGame = gameClass.getGameEnum();
+            this.currentState = GameState.WAITING;
+            this.players.clear();
+
+            Set<GameListener> listeners = this.gameClass.getListeners();
+            if (listeners != null) {
+                this.activeListeners.addAll(listeners);
+                this.activeListeners.forEach(GameListener::register);
+            }
+
+            this.gameClass.onEnable();
+
             Bukkit.getOnlinePlayers().forEach(player -> {
-
-                player.teleport(new Location(Plugin.getInstance().getWorld(), game.getSpawnX(), game.getSpawnY(), game.getSpawnZ()));
-                this.players.add(this.gameClass.createPlayer(player));
-
+                GamePlayer gamePlayer = this.gameClass.createPlayer(player);
+                this.players.add(gamePlayer);
+                this.processPlayer(gamePlayer);
+                Plugin.updateTab(player);
+                Plugin.getInstance().getScoreboardManager().updateBoard(player);
             });
 
         } catch (InstantiationException | IllegalAccessException e) {
@@ -75,81 +103,153 @@ public class GameManager {
     }
 
     public void startGame() {
-        if (this.gameClass == null) return;
+        if (this.gameClass == null || this.currentState == GameState.PLAYING) return;
+        if (this.startTask != null) {
+            this.startTask.cancel();
+        }
 
-        BukkitTask startTask = new WaitTask(10, () -> {
-                setCurrentState(GameState.PLAYING);
-                gameClass.start();
-            })
-            .changeExp()
-            .onCancel(() -> setCurrentState(GameState.WAITING))
-            .cancelIf(() -> !gameClass.canStart())
-            .messages(t -> "§eLancement du jeu dans §c§l" + t + "§c seconde" + (t > 1 ? "s" : "") + " !", 10, 9, 8, 7, 6, 5, 4, 3, 2, 1)
-            .title(10, Title.builder().title("§4§l10").subtitle("§c§oPréparation...").fadeInTime(15).showTime(30).fadeOutTime(15).build())
-            .title(5, Title.quick("§6§l5", "§cAttention !"))
-            .title(4, Title.quick("§e§l4", "§cAttention !"))
-            .title(3, Title.quick("§2§l3", "§6A vos marques..."))
-            .title(2, Title.quick("§a§l2", "§ePrêts ?"))
-            .title(1, Title.quick("§f§l1", "§aDécollage..."))
-            .sound(10, Sound.SUCCESSFUL_HIT, 8, 2.0f)
-            .sound(5, Sound.SUCCESSFUL_HIT, 8, 1.7f)
-            .sound(4, Sound.SUCCESSFUL_HIT, 8, 1.5f)
-            .sound(3, Sound.SUCCESSFUL_HIT, 8, 1.2f)
-            .sound(2, Sound.SUCCESSFUL_HIT, 8, 1.1f)
-            .sound(1, Sound.SUCCESSFUL_HIT, 8, 1.0f)
-            .start();
+        this.currentState = GameState.STARTING;
 
-        this.startTask = startTask;
+        this.startTask = new WaitTask(10, () -> {
+            this.startTask = null;
+            setCurrentState(GameState.PLAYING);
+            gameClass.start();
+        })
+                .changeExp()
+                .onCancel(() -> {
+                    this.startTask = null;
+                    setCurrentState(GameState.WAITING);
+                })
+                .cancelIf(() -> !gameClass.canStart())
+                .messages(t -> "Â§eLancement du jeu dans Â§cÂ§l" + t + "Â§c seconde" + (t > 1 ? "s" : "") + " !", 10, 9, 8, 7, 6, 5, 4, 3, 2, 1)
+                .title(10, Title.builder().title("Â§4Â§l10").subtitle("Â§cÂ§oPrÃ©paration...").fadeInTime(15).showTime(30).fadeOutTime(15).build())
+                .title(5, Title.quick("Â§6Â§l5", "Â§cAttention !"))
+                .title(4, Title.quick("Â§eÂ§l4", "Â§cAttention !"))
+                .title(3, Title.quick("Â§2Â§l3", "Â§6A vos marques..."))
+                .title(2, Title.quick("Â§aÂ§l2", "Â§ePrÃªts ?"))
+                .title(1, Title.quick("Â§fÂ§l1", "Â§aDÃ©collage..."))
+                .sound(10, Sound.SUCCESSFUL_HIT, 8, 2.0f)
+                .sound(5, Sound.SUCCESSFUL_HIT, 8, 1.7f)
+                .sound(4, Sound.SUCCESSFUL_HIT, 8, 1.5f)
+                .sound(3, Sound.SUCCESSFUL_HIT, 8, 1.2f)
+                .sound(2, Sound.SUCCESSFUL_HIT, 8, 1.1f)
+                .sound(1, Sound.SUCCESSFUL_HIT, 8, 1.0f)
+                .start();
+    }
+
+    public void cancelStart() {
+        if (this.startTask != null) {
+            this.startTask.cancel();
+            this.startTask = null;
+        }
     }
 
     public void stopGame() {
         if (this.gameClass == null) return;
-
+        this.cancelStart();
         this.gameClass.stop();
+        this.currentState = GameState.WAITING;
     }
 
     public Optional<GamePlayer> getPlayer(UUID uuid) {
-        return this.players
-                .stream()
+        return this.players.stream()
                 .filter(gamePlayer -> gamePlayer.getPlayerUuid().equals(uuid))
                 .findAny();
     }
 
     public Optional<GamePlayer> getPlayer(Player player) {
-        return this.players
-                .stream()
-                .filter(gamePlayer -> gamePlayer.getPlayerUuid().equals(player.getUniqueId()))
-                .findAny();
+        return this.getPlayer(player.getUniqueId());
     }
 
     public Set<GamePlayer> getPlayingPlayers() {
-        return this.players
-                .stream()
+        return this.players.stream()
                 .filter(gamePlayer -> !gamePlayer.isSpectator())
                 .collect(Collectors.toSet());
     }
 
     public Set<GamePlayer> getSpectators() {
-        return this.players
-                .stream()
+        return this.players.stream()
                 .filter(GamePlayer::isSpectator)
                 .collect(Collectors.toSet());
     }
 
     public Set<GamePlayer> getOPs() {
-        return this.players
-                .stream()
+        return this.players.stream()
                 .filter(GamePlayer::isOp)
                 .collect(Collectors.toSet());
     }
 
     public void processSpectator(GamePlayer gamePlayer) {
-        if (this.gameClass == null) return;
-        this.gameClass.processSpectator(gamePlayer);
+        Player player = gamePlayer.getPlayer();
+        if (player == null) return;
+
+        player.getInventory().clear();
+        player.getInventory().setArmorContents(new ItemStack[4]);
+        player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
+
+        player.setGameMode(GameMode.SPECTATOR);
+        player.teleport(this.players.stream()
+                .filter(gp -> !gp.isSpectator() && gp.isOnline())
+                .map(gp -> gp.getPlayer().getLocation())
+                .findAny()
+                .orElse(new Location(
+                        Plugin.getInstance().getWorld(),
+                        this.currentGame.getSpawnX(),
+                        this.currentGame.getSpawnY(),
+                        this.currentGame.getSpawnZ()
+                )));
+
+        if (this.gameClass != null) {
+            this.gameClass.processSpectator(gamePlayer);
+        }
     }
 
     public void processPlayer(GamePlayer gamePlayer) {
-        if (this.gameClass == null) return;
-        this.gameClass.processPlayer(gamePlayer);
+        Player player = gamePlayer.getPlayer();
+        if (player == null) return;
+
+        this.processPlayer(player, gamePlayer.isOp());
+
+        if (this.gameClass != null) {
+            this.gameClass.processPlayer(gamePlayer);
+        }
+    }
+
+    public void processPlayer(Player player) {
+        this.processPlayer(player, player.isOp());
+    }
+
+    private void processPlayer(Player player, boolean isOp) {
+        player.getInventory().clear();
+        player.getInventory().setArmorContents(new ItemStack[4]);
+
+        player.setHealth(player.getMaxHealth());
+        player.setFoodLevel(20);
+        player.setSaturation(20f);
+        player.setLevel(0);
+        player.setExp(0f);
+
+        player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
+        player.addPotionEffect(new PotionEffect(PotionEffectType.SATURATION, Integer.MAX_VALUE, 0, false, false));
+        player.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false));
+
+        player.setGameMode(GameMode.ADVENTURE);
+        Location spawn = new Location(
+                Plugin.getInstance().getWorld(),
+                this.currentGame.getSpawnX(),
+                this.currentGame.getSpawnY(),
+                this.currentGame.getSpawnZ()
+        );
+        player.teleport(spawn);
+
+        if (isOp) {
+            if (this.currentGame == Games.NONE) {
+                player.getInventory().setItem(CONFIG_ITEM_SLOT, new GameSelectorItem().build());
+            } else {
+                player.getInventory().setItem(CONFIG_ITEM_SLOT, new OpComparatorItem().build());
+            }
+        }
+
+        player.updateInventory();
     }
 }

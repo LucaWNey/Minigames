@@ -4,10 +4,15 @@ import fr.minuskube.inv.ClickableItem;
 import fr.minuskube.inv.SmartInventory;
 import fr.minuskube.inv.content.InventoryContents;
 import fr.minuskube.inv.content.InventoryProvider;
+import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.Plugin;
+import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.games.diamants.Diamants;
 import fr.neyuux.minigames.games.diamants.DiamantsConfiguration;
+import fr.neyuux.minigames.inventories.ListPlayersInv;
 import fr.neyuux.minigames.items.CustomItemStack;
+import fr.neyuux.minigames.utils.InventoryUtils;
+import org.bukkit.DyeColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -16,74 +21,94 @@ import java.util.stream.Collectors;
 
 public class DiamantsConfigInv implements InventoryProvider {
 
-    public static final ClickableItem GLASS_PANE = ClickableItem.empty(new CustomItemStack(Material.STAINED_GLASS_PANE, 1, (byte)14).setDisplayName("§f").build());
-
     public static final SmartInventory INVENTORY = SmartInventory.builder()
             .id("diamants_config_main_inv")
             .provider(new DiamantsConfigInv())
             .size(5, 9)
-            .title("§c§lConfig §a§lDiamants")
+            .title("Â§aÂ§lConfig Â§2Â§lDiamants")
             .closeable(true)
             .build();
 
     private final DiamantsConfiguration config = Diamants.CONFIG;
 
-
     @Override
     public void init(Player player, InventoryContents contents) {
-        contents.set(0, 0, GLASS_PANE);
-        contents.set(0, 1, GLASS_PANE);
-        contents.set(0, 7, GLASS_PANE);
-        contents.set(0, 8, GLASS_PANE);
+        InventoryUtils.fillCorners(contents, DyeColor.LIME);
 
-        contents.set(1, 0, GLASS_PANE);
-        contents.set(1, 8, GLASS_PANE);
-
-        contents.set(3, 0, GLASS_PANE);
-        contents.set(3, 8, GLASS_PANE);
-
-        contents.set(4, 0, GLASS_PANE);
-        contents.set(4, 1, GLASS_PANE);
-        contents.set(4, 7, GLASS_PANE);
-        contents.set(4, 8, GLASS_PANE);
-
-
-        contents.set(1, 2, ClickableItem.of(new CustomItemStack(Material.ITEM_FRAME, 1)
-                        .setDisplayName("§2Changer le §lDeck")
-                        .setLore("§fPermet de changer le", "§ftype de jeu de la partie.", "", "§eActuel : §c§l" + config.getDefaultDeck().size())
-                        .build()
-                , onClick -> DChangeDeckInv.INVENTORY.open(player)));
-
-        /*contents.set(3, 3, ClickableItem.of(new CustomItemStack(Material.SKULL_ITEM, 1, (byte)3)
-                        .setDisplayName("§6Joueurs")
-                        .setLore("§fPermet de gérer", "§fles joueurs", "§f§o(spectateur, etc)")
-                        .setSkullOwner(player.getName())
-                , onClick -> ListPlayersInv.INVENTORY.open((Player) onClick.getWhoClicked())));
-
-        contents.set(3, 5, ClickableItem.of(new CustomItemStack(Material.BARRIER, 1)
-                        .setDisplayName("§bReset la Map")
-                        .setLore("§fPermet de reset", "§fla map.")
-                , onClick -> ResetInv.INVENTORY.open(player)));
+        contents.set(1, 2, ClickableItem.of(new CustomItemStack(Material.EMPTY_MAP, 1)
+                .setDisplayName("Â§aGÃ©rer le Â§lDeck")
+                .setLore(
+                        " Â§8Â§l| Â§fPermet de modifier les",
+                        " Â§8Â§l| Â§fcartes du deck.",
+                        "",
+                        " Â§8Â§l| Â§eActuel : Â§aÂ§l" + config.getDefaultDeck().size() + " cartes",
+                        "",
+                        " Â§8Â» Â§7Cliquer pour configurer"
+                )
+                .build(), onClick -> DChangeDeckInv.INVENTORY.open(player)));
 
         contents.set(1, 4, ClickableItem.of(new CustomItemStack(Material.APPLE, 1)
-                        .setDisplayName("§f§lParamètres de la Partie")
-                        .setLore("§fPermet de changer les", "§foptions de la partie.")
-                , onClick -> ParametersInv.INVENTORY.open(player)));
+                .setDisplayName("Â§aÂ§lParamÃ¨tres de la Partie")
+                .setLore(
+                        " Â§8Â§l| Â§fPermet de changer les",
+                        " Â§8Â§l| Â§foptions de la partie.",
+                        "",
+                        " Â§8Â» Â§7Cliquer pour configurer"
+                )
+                .build(), onClick -> DParametersInv.INVENTORY.open(player)));
 
-        contents.set(1, 6, ClickableItem.of(new CustomItemStack(Material.EMPTY_MAP, 1)
-                        .setDisplayName("§6§lRôles")
-                        .setLore("§fPermet de gérer les", "§frôles de la partie.")
-                , onClick -> RoleDecksInv.INVENTORY.open(player)));*/
+        contents.set(1, 6, ClickableItem.of(new CustomItemStack(Material.SKULL_ITEM, 1, (byte) 3)
+                .setDisplayName("Â§6Joueurs")
+                .setLore(
+                        " Â§8Â§l| Â§fPermet de gÃ©rer",
+                        " Â§8Â§l| Â§fles joueurs Â§7Â§o(spectateur, OP)",
+                        "",
+                        " Â§8Â» Â§7Cliquer pour gÃ©rer"
+                )
+                .setSkullOwner(player.getName())
+                .build(), onClick -> ListPlayersInv.getInventory(INVENTORY).open(player)));
+
+        contents.set(3, 4, ClickableItem.of(new CustomItemStack(Material.BARRIER, 1)
+                .setDisplayName("Â§cRetour au Lobby")
+                .setLore(
+                        " Â§8Â§l| Â§fFerme le jeu et renvoie",
+                        " Â§8Â§l| Â§ftout le monde au lobby.",
+                        "",
+                        " Â§8Â» Â§cCliquer pour fermer"
+                )
+                .build(), onClick -> {
+            player.closeInventory();
+            Plugin.getInstance().getGameManager().closeGame();
+        }));
     }
 
     @Override
     public void update(Player player, InventoryContents contents) {
+        GameManager gm = Plugin.getInstance().getGameManager();
+
         contents.set(4, 2, ClickableItem.empty(new CustomItemStack(Material.SIGN)
-                .setDisplayName("§cListe des §lConfigurateurs")
-                .setLore(Plugin.getInstance().getGameManager().getOPs().stream()
-                        .map(human -> "§c" + human.getName())
+                .setDisplayName("Â§aListe des Â§lConfigurateurs")
+                .setLore(gm.getOPs().stream()
+                        .map(human -> "Â§a" + human.getName())
                         .collect(Collectors.toCollection(ArrayList::new)))
                 .build()));
-    }
 
+        if (gm.getCurrentState() == GameState.WAITING) {
+            contents.set(4, 4, ClickableItem.of(new CustomItemStack(Material.EMERALD_BLOCK, 1)
+                    .setDisplayName("Â§aÂ§lLancer la Partie")
+                    .setLore(" Â§8Â» Â§aCliquer pour dÃ©marrer")
+                    .build(), onClick -> {
+                player.closeInventory();
+                gm.setCurrentState(GameState.STARTING);
+                gm.startGame();
+            }));
+        } else if (gm.getCurrentState() == GameState.STARTING) {
+            contents.set(4, 4, ClickableItem.of(new CustomItemStack(Material.REDSTONE_BLOCK, 1)
+                    .setDisplayName("Â§cÂ§lAnnuler le Lancement")
+                    .setLore(" Â§8Â» Â§cCliquer pour annuler")
+                    .build(), onClick -> gm.cancelStart()));
+        } else {
+            contents.set(4, 4, null);
+        }
+    }
 }

@@ -12,51 +12,69 @@ import java.util.List;
 @Data
 public class DiamantsConfiguration {
 
+    private List<Card> defaultDeck = new ArrayList<>();
+    private int expeditionsCount = 5;
+    private int choiceTimeSeconds = 10;
+    private int baseTreasureValue = 5;
+    private int highTreasureValue = 10;
+
     public DiamantsConfiguration() {
         this.fillDefaultDeck();
     }
 
-    private List<Card> defaultDeck = new ArrayList<>();
-
-
     public void fillDefaultDeck() {
-        List<Card> deck = this.defaultDeck;
-
+        this.defaultDeck.clear();
 
         for (int i = 0; i < 5; i++) {
-            deck.add(new TreasureCard());
+            this.defaultDeck.add(new TreasureCard());
         }
 
-        deck.add(new DiamondsCard(1));
-        deck.add(new DiamondsCard(2));
-        deck.add(new DiamondsCard(3));
-        deck.add(new DiamondsCard(4));
-        deck.add(new DiamondsCard(5));
-        deck.add(new DiamondsCard(5));
-        deck.add(new DiamondsCard(7));
-        deck.add(new DiamondsCard(7));
-        deck.add(new DiamondsCard(9));
-        deck.add(new DiamondsCard(11));
-        deck.add(new DiamondsCard(11));
-        deck.add(new DiamondsCard(13));
-        deck.add(new DiamondsCard(14));
-        deck.add(new DiamondsCard(15));
-        deck.add(new DiamondsCard(17));
-        deck.add(new DangerCard(DangerCard.DangerCardType.ARAIGNEE));
-        deck.add(new DangerCard(DangerCard.DangerCardType.ARAIGNEE));
-        deck.add(new DangerCard(DangerCard.DangerCardType.ARAIGNEE));
-        deck.add(new DangerCard(DangerCard.DangerCardType.DERZEK));
-        deck.add(new DangerCard(DangerCard.DangerCardType.DERZEK));
-        deck.add(new DangerCard(DangerCard.DangerCardType.DERZEK));
-        deck.add(new DangerCard(DangerCard.DangerCardType.POULET));
-        deck.add(new DangerCard(DangerCard.DangerCardType.POULET));
-        deck.add(new DangerCard(DangerCard.DangerCardType.POULET));
-        deck.add(new DangerCard(DangerCard.DangerCardType.LACHOSE));
-        deck.add(new DangerCard(DangerCard.DangerCardType.LACHOSE));
-        deck.add(new DangerCard(DangerCard.DangerCardType.LACHOSE));
-        deck.add(new DangerCard(DangerCard.DangerCardType.BACKROOM));
-        deck.add(new DangerCard(DangerCard.DangerCardType.BACKROOM));
-        deck.add(new DangerCard(DangerCard.DangerCardType.BACKROOM));
+        int[] defaultDiamonds = {1, 2, 3, 4, 5, 5, 7, 7, 9, 11, 11, 13, 14, 15, 17};
+        for (int value : defaultDiamonds) {
+            this.defaultDeck.add(new DiamondsCard(value));
+        }
+
+        for (DangerCard.DangerCardType type : DangerCard.DangerCardType.values()) {
+            for (int i = 0; i < 3; i++) {
+                this.defaultDeck.add(new DangerCard(type));
+            }
+        }
     }
 
+    public long countDangers(DangerCard.DangerCardType type) {
+        return defaultDeck.stream()
+                .filter(c -> c instanceof DangerCard && ((DangerCard) c).getType() == type)
+                .count();
+    }
+
+    public void removeOneDanger(DangerCard.DangerCardType type) {
+        defaultDeck.stream()
+                .filter(c -> c instanceof DangerCard && ((DangerCard) c).getType() == type)
+                .findFirst()
+                .ifPresent(defaultDeck::remove);
+    }
+
+    public long countDiamonds(int value) {
+        return defaultDeck.stream()
+                .filter(c -> c instanceof DiamondsCard && ((DiamondsCard) c).getDiamonds() == value)
+                .count();
+    }
+
+    public void removeOneDiamond(int value) {
+        defaultDeck.stream()
+                .filter(c -> c instanceof DiamondsCard && ((DiamondsCard) c).getDiamonds() == value)
+                .findFirst()
+                .ifPresent(defaultDeck::remove);
+    }
+
+    public long countTreasures() {
+        return defaultDeck.stream().filter(c -> c instanceof TreasureCard).count();
+    }
+
+    public void removeOneTreasure() {
+        defaultDeck.stream()
+                .filter(c -> c instanceof TreasureCard)
+                .findFirst()
+                .ifPresent(defaultDeck::remove);
+    }
 }

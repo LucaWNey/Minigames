@@ -1,6 +1,7 @@
 package fr.neyuux.minigames.games.diamants;
 
 import fr.neyuux.minigames.Plugin;
+import fr.neyuux.minigames.enums.GameState;
 import lombok.Getter;
 import org.bukkit.Bukkit;
 
@@ -19,25 +20,31 @@ public class DiamantsGame {
 
     public DiamantsGame(Diamants diamants) {
         this.diamants = diamants;
-        this.players = Plugin.getInstance().getGameManager().getPlayingPlayers().stream().map(gamePlayer -> (DPlayer)gamePlayer).collect(Collectors.toList());
+        this.players = Plugin.getInstance().getGameManager().getPlayingPlayers().stream()
+                .map(gamePlayer -> (DPlayer) gamePlayer)
+                .collect(Collectors.toList());
         this.deck = new Deck();
     }
 
     public void start() {
         deck.fillDefault();
         deck.shuffle();
+        treasureCount = 0;
+        currentExpeditionNumber = 0;
+        players.forEach(DPlayer::resetForNewGame);
 
-        players.forEach(DPlayer::resetForNewRound);
+        startNextExpedition();
     }
 
     public void startNextExpedition() {
-        if (currentExpeditionNumber >= 5) {
+        if (currentExpeditionNumber >= Diamants.CONFIG.getExpeditionsCount()) {
             endGame();
             return;
         }
 
+        players.forEach(DPlayer::resetForNewExpedition);
+
         List<DPlayer> activePlayers = players.stream()
-                .filter(DPlayer::isAdvance)
                 .filter(p -> p.getPlayer() != null && p.getPlayer().isOnline())
                 .collect(Collectors.toList());
 
@@ -48,47 +55,55 @@ public class DiamantsGame {
 
         currentExpeditionNumber++;
 
-        Bukkit.broadcastMessage(Plugin.getPrefix() + "§6§l=== EXPÉDITION #" + currentExpeditionNumber + " DÉMARRÉE ===");
+        Bukkit.broadcastMessage(Plugin.getPrefix() + "Â§6Â§l=== EXPÃ‰DITION #" + currentExpeditionNumber + " DÃ‰MARRÃ‰E ===");
 
         currentExpedition = new Expedition(this, currentExpeditionNumber, activePlayers);
         currentExpedition.start();
     }
 
     public void onExpeditionFinished() {
-        List<DPlayer> remaining = currentExpedition.getPlayers();
-        for (DPlayer player : players) {
-            if (!remaining.contains(player)) {
-                player.setAdvance(false);
-            }
-        }
-
+        currentExpedition = null;
         startNextExpedition();
     }
 
+    public void incrementTreasureCount() {
+        this.treasureCount++;
+    }
+
+    public void forceStop() {
+        if (currentExpedition != null) {
+            currentExpedition.cancel();
+            currentExpedition = null;
+        }
+    }
+
     public void endGame() {
+        forceStop();
+
         DPlayer winner = null;
-        int maxDiamonds = 0;
+        int maxDiamonds = -1;
 
         for (DPlayer player : players) {
-            if (player.getDiamonds() > maxDiamonds) {
-                maxDiamonds = player.getDiamonds();
+            if (player.getChestDiamonds() > maxDiamonds) {
+                maxDiamonds = player.getChestDiamonds();
                 winner = player;
             }
         }
 
-        Bukkit.broadcastMessage(Plugin.getPrefix() + "§6§l=== FIN DE LA PARTIE ===");
+        Bukkit.broadcastMessage(Plugin.getPrefix() + "Â§6Â§l=== FIN DE LA PARTIE ===");
         if (winner != null) {
-            Bukkit.broadcastMessage(Plugin.getPrefix() + "§6§lGAGNANT : §e" + winner.getPlayer().getName() +
-                    " §7avec §e" + winner.getDiamonds() + " diamants§7!");
+            Bukkit.broadcastMessage(Plugin.getPrefix() + "Â§6Â§lGAGNANT : Â§e" + winner.getName() +
+                    " Â§7avec Â§e" + winner.getChestDiamonds() + " diamantsÂ§7!");
         }
 
-        Bukkit.broadcastMessage(Plugin.getPrefix() + "§7Scores finaux :");
+        Bukkit.broadcastMessage(Plugin.getPrefix() + "Â§7Scores finaux :");
         for (DPlayer player : players) {
-            String color = (player == winner) ? "§6" : "§7";
-            Bukkit.broadcastMessage(Plugin.getPrefix() + color + player.getPlayer().getName() + " : " + player.getDiamonds() + " diamants");
+            String color = (player == winner) ? "Â§6" : "Â§7";
+            Bukkit.broadcastMessage(Plugin.getPrefix() + color + player.getName() + " : " + player.getChestDiamonds() + " diamants");
         }
 
-        players.forEach(DPlayer::resetForNewRound);
+        players.forEach(DPlayer::resetForNewExpedition);
+        Plugin.getInstance().getGameManager().setCurrentState(GameState.FINISHED);
     }
 
     public DPlayer getDPlayer(org.bukkit.entity.Player player) {

@@ -8,6 +8,7 @@ import fr.neyuux.minigames.games.diamants.cards.TreasureCard;
 import lombok.Getter;
 import org.bukkit.ChatColor;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,9 +20,14 @@ public class Expedition {
     @Getter private final int expeditionNumber;
     @Getter private List<DPlayer> players;
     @Getter private int currentRound = 0;
-    private final List<Card> dangersThisExpedition = new ArrayList<>();
+
+    @Getter private int diamondsOnPath = 0;
+    @Getter private final List<TreasureCard> treasuresOnPath = new ArrayList<>();
+    @Getter private final List<DangerCard> dangersThisExpedition = new ArrayList<>();
     private final List<Card> cardsDrawn = new ArrayList<>();
+
     private boolean waitingForChoices = false;
+    private BukkitTask roundTask;
 
     public Expedition(DiamantsGame game, int expeditionNumber, List<DPlayer> players) {
         this.game = game;
@@ -31,13 +37,23 @@ public class Expedition {
 
     public void start() {
         currentRound = 0;
+        diamondsOnPath = 0;
+        treasuresOnPath.clear();
         dangersThisExpedition.clear();
         cardsDrawn.clear();
 
-        broadcast("�6�l=== EXP�DITION #" + expeditionNumber + " ===");
-        broadcast("�7" + players.size() + " joueurs participent");
+        broadcast("§6§l=== EXPÉDITION #" + expeditionNumber + " ===");
+        broadcast("§7" + players.size() + " joueurs participent");
 
         startNextRound();
+    }
+
+    public void cancel() {
+        waitingForChoices = false;
+        if (roundTask != null) {
+            roundTask.cancel();
+            roundTask = null;
+        }
     }
 
     private void startNextRound() {
@@ -50,29 +66,29 @@ public class Expedition {
         waitingForChoices = true;
 
         for (DPlayer player : players) {
-            player.getPlayer().sendMessage(ChatColor.GOLD + "--- Manche " + currentRound + " ---");
-            player.getPlayer().sendMessage(ChatColor.YELLOW + "Tu as " + player.getDiamonds() + " diamants");
-            player.getPlayer().sendMessage(ChatColor.GREEN + "Veux-tu continuer ? (on va foutre un bouton en vrai)");
+            player.sendMessage(ChatColor.GOLD + "--- Manche " + currentRound + " ---");
+            player.sendMessage("§ePoche : §b" + player.getPocketDiamonds() + " §7| §eCoffre : §a" + player.getChestDiamonds() + " §7| §eChemin : §b" + diamondsOnPath);
+            player.sendMessage(ChatColor.GREEN + "Fais ton choix : continuer ou rentrer au campement !");
         }
 
-        new BukkitRunnable() {
+        long delayTicks = Diamants.CONFIG.getChoiceTimeSeconds() * 20L;
+        roundTask = new BukkitRunnable() {
             @Override
             public void run() {
                 if (waitingForChoices) {
-                    waitingForChoices = false;
                     processRound();
                 }
             }
-        }.runTaskLater(Plugin.getInstance(), 200L); // 200 ticks = 10 secondes
+        }.runTaskLater(Plugin.getInstance(), delayTicks);
     }
 
     public void handlePlayerChoice(DPlayer player, boolean wantsToContinue) {
         if (!waitingForChoices) return;
 
         player.setAdvance(wantsToContinue);
-        player.getPlayer().sendMessage(wantsToContinue ?
-                ChatColor.GREEN + "Tu continues l'exp�dition !" :
-                ChatColor.RED + "Tu quittes l'exp�dition encul� !");
+        player.sendMessage(wantsToContinue
+                ? ChatColor.GREEN + "Tu continues l'expédition !"
+                : ChatColor.RED + "Tu rentres au campement !");
     }
 
     private void processRound() {
@@ -81,160 +97,157 @@ public class Expedition {
 
         List<DPlayer> staying = players.stream()
                 .filter(DPlayer::isAdvance)
+                .filter(DPlayer::isOnline)
                 .collect(Collectors.toList());
 
         List<DPlayer> leaving = players.stream()
                 .filter(p -> !p.isAdvance())
                 .collect(Collectors.toList());
 
-        for (DPlayer player : leaving) {
-            player.getPlayer().sendMessage(ChatColor.GREEN +
-                    "Tu repars avec " + player.getDiamonds() + " diamants !");
+        // 1. Gestion des joueurs qui rentrent au campement (partage du chemin + trésors en solo)
+        if (!leaving.isEmpty()) {
+            handleLeavingPlayers(leaving);
         }
 
         if (staying.isEmpty()) {
+            players.clear();
             endExpedition();
             return;
         }
 
+        // 2. Pioche de la carte suivante pour ceux qui continuent
         Card drawnCard = game.getDeck().draw();
         if (drawnCard == null) {
-            game.endGame();
+            broadcast("§cLa pioche est vide ! Tous les explorateurs rentrent avec leur poche.");
+            staying.forEach(DPlayer::bankDiamonds);
+            players.clear();
+            endExpedition();
             return;
         }
 
         cardsDrawn.add(drawnCard);
+        players = new ArrayList<>(staying);
 
         String cardMessage = getCardMessage(drawnCard);
         for (DPlayer player : staying) {
-            player.getPlayer().sendMessage(cardMessage);
+            player.sendMessage(cardMessage);
         }
 
+        applyCardEffect(drawnCard, staying);
 
-        players = new ArrayList<>(staying);
-
-        if (currentRound >= 5) {
+        if (players.isEmpty()) {
             endExpedition();
         } else {
             startNextRound();
         }
     }
 
-    private String getCardMessage(Card card) {
-        if (card instanceof DangerCard) {
-            return ChatColor.RED + "Carte pioch�e : DANGER - " + ((DangerCard) card).getType().name();
-        } else if (card instanceof TreasureCard) {
-            return ChatColor.GOLD + "Carte pioch�e : TR�SOR (" + ((TreasureCard) card).getValue() + ")";
-        } else if (card instanceof DiamondsCard) {
-            return ChatColor.AQUA + "Carte pioch�e : DIAMANT (" + ((DiamondsCard) card).getDiamonds() + ")";
+    private void handleLeavingPlayers(List<DPlayer> leaving) {
+        int shareFromPath = diamondsOnPath / leaving.size();
+        diamondsOnPath = diamondsOnPath % leaving.size();
+
+        int treasureGain = 0;
+        if (leaving.size() == 1 && !treasuresOnPath.isEmpty()) {
+            for (TreasureCard treasure : treasuresOnPath) {
+                treasureGain += treasure.getValue();
+                game.incrementTreasureCount();
+                cardsDrawn.remove(treasure); // Trésor définitivement retiré du deck
+            }
+            treasuresOnPath.clear();
         }
-        return ChatColor.WHITE + "Carte pioch�e : BITE";
+
+        for (DPlayer player : leaving) {
+            player.addPocketDiamonds(shareFromPath + treasureGain);
+            int banked = player.getPocketDiamonds();
+            player.bankDiamonds();
+
+            String bonus = (shareFromPath > 0 ? " §7(dont §b+" + shareFromPath + " §7du chemin)" : "")
+                    + (treasureGain > 0 ? " §6(dont +" + treasureGain + " de trésor !)" : "");
+            player.sendMessage("§aTu rentres au campement avec §e" + banked + " diamants" + bonus + " §a! §7(Coffre : §a" + player.getChestDiamonds() + "§7)");
+        }
     }
 
-    private void applyCardEffect(Card card, List<DPlayer> staying, List<DPlayer> leaving) {
+    private String getCardMessage(Card card) {
+        if (card instanceof DangerCard) {
+            return "§cCarte piochée : §lDANGER - " + ((DangerCard) card).getType().name();
+        } else if (card instanceof TreasureCard) {
+            return "§6Carte piochée : §lTRÉSOR §e(" + ((TreasureCard) card).getValue() + " diamants)";
+        } else if (card instanceof DiamondsCard) {
+            return "§bCarte piochée : §lDIAMANTS §f(" + ((DiamondsCard) card).getDiamonds() + ")";
+        }
+        return "§fCarte piochée : INCONNUE";
+    }
+
+    private void applyCardEffect(Card card, List<DPlayer> staying) {
         if (card instanceof DangerCard) {
             applyDangerEffect((DangerCard) card, staying);
         } else if (card instanceof TreasureCard) {
-            applyTreasureEffect((TreasureCard) card, staying, leaving);
+            applyTreasureEffect((TreasureCard) card, staying);
         } else if (card instanceof DiamondsCard) {
-            applyDiamondsEffect((DiamondsCard) card, staying, leaving);
+            applyDiamondsEffect((DiamondsCard) card, staying);
         }
     }
 
-
-    private void applyDangerEffect(DangerCard danger, List<DPlayer> players) {
+    private void applyDangerEffect(DangerCard danger, List<DPlayer> staying) {
         DangerCard.DangerCardType type = danger.getType();
 
         boolean alreadyMet = dangersThisExpedition.stream()
-                .filter(c -> c instanceof DangerCard)
-                .map(c -> (DangerCard) c)
                 .anyMatch(d -> d.getType() == type);
 
         if (alreadyMet) {
-            for (DPlayer player : players) {
-                player.getPlayer().sendMessage(ChatColor.RED +
-                        "�c�lC'est la deuxi�me fois que vous rencontrez la calamit� " + type.name() + " ! Bonne chance ^^");
-                        // La du coup va falloir faire du cas par cas?
+            for (DPlayer player : staying) {
+                int lost = player.getPocketDiamonds();
+                player.losePocketDiamonds();
                 player.setAdvance(false);
-
+                player.sendMessage("§c§lDouble calamité (" + type.name() + ") ! Tu fuis et perds tes §e" + lost + " diamants §cen poche !");
             }
-            this.players.removeAll(players);
+            cardsDrawn.remove(danger); // Ce danger est définitivement retiré du deck
+            this.players.clear();
         } else {
             dangersThisExpedition.add(danger);
-            for (DPlayer player : players) {
-                player.addDanger(type.name());
-
-
-                //condition ou le joueur s'echappe
-                player.getPlayer().sendMessage(ChatColor.YELLOW +
-                        "�eVous avez surv�cu au " + type.name() + " !");
+            for (DPlayer player : staying) {
+                player.sendMessage("§ePremier danger §c" + type.name() + " §erencontré ! Attention au prochain...");
             }
         }
     }
 
-    private void applyTreasureEffect(TreasureCard treasure, List<DPlayer> staying, List<DPlayer> leaving) {
-        int treasureValue = treasure.getValue();
-
-        if (staying.size() == 1 && leaving.isEmpty()) {
-            DPlayer soloStayer = staying.get(0);
-            soloStayer.addDiamonds(treasureValue);
-            soloStayer.getPlayer().sendMessage(ChatColor.GOLD + "�6Tu es seul � rester ! Tu r�cup�res tout le tr�sor : " + treasureValue + " diamants !");
-            return;
-        }
-
-        if (leaving.size() == 1 && staying.isEmpty()) {
-            DPlayer soloLeaver = leaving.get(0);
-            soloLeaver.addDiamonds(treasureValue);
-            soloLeaver.getPlayer().sendMessage(ChatColor.GOLD + "�6Tu pars seul(e) avec tout le tr�sor : " + treasureValue + " diamants !");
-            return;
-        }
-
-        String message = "�7Le tr�sor de " + treasureValue + " diamants ne peut pas �tre partag�... Personne ne le prend.";
-
+    private void applyTreasureEffect(TreasureCard treasure, List<DPlayer> staying) {
+        treasuresOnPath.add(treasure);
+        String msg = "§6Un trésor de §e" + treasure.getValue() + " diamants §6est posé sur le chemin ! §7(Récupérable en rentrant seul)";
         for (DPlayer player : staying) {
-            player.getPlayer().sendMessage(message);
-        }
-        for (DPlayer player : leaving) {
-            player.getPlayer().sendMessage(message);
+            player.sendMessage(msg);
         }
     }
 
-    private void applyDiamondsEffect(DiamondsCard diamonds, List<DPlayer> staying, List<DPlayer> leaving) {
+    private void applyDiamondsEffect(DiamondsCard diamonds, List<DPlayer> staying) {
         int totalValue = diamonds.getDiamonds();
-        int totalPlayers = staying.size() + leaving.size();
+        if (staying.isEmpty()) return;
 
-        if (totalPlayers == 0) return;
-
-        int sharePerPlayer = totalValue / totalPlayers;
+        int sharePerPlayer = totalValue / staying.size();
+        int remainder = totalValue % staying.size();
+        diamondsOnPath += remainder;
 
         for (DPlayer player : staying) {
-            player.addDiamonds(sharePerPlayer);
-            player.getPlayer().sendMessage(ChatColor.GREEN + "�aTu re�ois " + sharePerPlayer + " diamants");
-        }
-
-        int givenToStaying = sharePerPlayer * staying.size();
-        int remainingForLeaving = totalValue - givenToStaying;
-
-        if (!leaving.isEmpty() && remainingForLeaving > 0) {
-            int shareForLeaving = remainingForLeaving / leaving.size();
-            for (DPlayer player : leaving) {
-                player.addDiamonds(shareForLeaving);
-                player.getPlayer().sendMessage(ChatColor.GREEN + "�aEn partant, tu re�ois " + shareForLeaving + " diamants");
-            }
+            player.addPocketDiamonds(sharePerPlayer);
+            player.sendMessage("§aTu reçois §b+" + sharePerPlayer + " diamants §7en poche"
+                    + (remainder > 0 ? " §7(§b" + remainder + " §7restent sur le chemin)" : ""));
         }
     }
 
     private void endExpedition() {
-        broadcast("�6�l=== EXP�DITION #" + expeditionNumber + " TERMIN�E ===");
+        cancel();
 
+        // Remet les cartes piochées (sauf double danger et trésors pris) dans le deck et remélange
+        game.getDeck().addCards(cardsDrawn);
+        game.getDeck().shuffle();
+        cardsDrawn.clear();
 
+        broadcast("§6§l=== EXPÉDITION #" + expeditionNumber + " TERMINÉE ===");
         game.onExpeditionFinished();
     }
 
     private void broadcast(String message) {
-        players.stream()
-                .filter(p -> p.getPlayer() != null && p.getPlayer().isOnline())
-                .forEach(p -> p.getPlayer().sendMessage(message));
+        players.forEach(p -> p.sendMessage(message));
     }
 
     public List<DPlayer> getRemainingPlayers() {

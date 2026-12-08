@@ -19,65 +19,47 @@ import java.util.function.IntFunction;
 
 public class WaitTask {
 
-    @Getter
-    @Setter
+    @Getter @Setter
     private int timer;
 
-    @Getter
-    @Setter
+    @Getter @Setter
     private int currentTimer;
 
     private Runnable onCancel;
-
     private final Runnable onFinish;
-
     private final GameManager gameManager;
-
     private boolean expChange;
 
-    private Map<Integer, String> messages = new HashMap<>();
-
-    private Map<Integer, Title> titles = new HashMap<>();
-
+    private final Map<Integer, String> messages = new HashMap<>();
+    private final Map<Integer, Title> titles = new HashMap<>();
     private final Map<Integer, Runnable> sounds = new HashMap<>();
-
     private BooleanSupplier cancelCondition;
-
 
     private BukkitTask task;
 
     public WaitTask(int timer, Runnable onFinish) {
         this.timer = timer;
+        this.currentTimer = timer;
         this.gameManager = Plugin.getInstance().getGameManager();
         this.onFinish = onFinish;
-
-        this.currentTimer = timer;
     }
 
-    public BukkitTask start() {
+    public WaitTask start() {
         this.task = new BukkitRunnable() {
             @Override
             public void run() {
-
-                if (gameManager.getPlayingPlayers().size() + gameManager.getSpectators().size() != Bukkit.getOnlinePlayers().size()) {
-                    this.cancel();
-                    WaitTask.this.onCancel.run();
-                    return;
-                }
-
-                if (gameManager.getCurrentState() != GameState.STARTING) {
-                    this.cancel();
-                    WaitTask.this.onCancel.run();
+                if (gameManager.getCurrentState() != GameState.STARTING
+                        || (cancelCondition != null && cancelCondition.getAsBoolean())) {
+                    WaitTask.this.cancel();
                     return;
                 }
 
                 if (expChange) {
                     for (Player pls : Bukkit.getOnlinePlayers()) {
-                        pls.setLevel(Math.toIntExact(currentTimer));
-                        pls.setExp((float) currentTimer / (float)timer);
+                        pls.setLevel(currentTimer);
+                        pls.setExp(timer > 0 ? Math.max(0f, Math.min(1f, (float) currentTimer / (float) timer)) : 0f);
                     }
                 }
-
 
                 if (messages.containsKey(currentTimer)) {
                     Bukkit.broadcastMessage(Plugin.getPrefix() + messages.get(currentTimer));
@@ -87,41 +69,52 @@ public class WaitTask {
                     titles.get(currentTimer).sendAll();
                 }
 
-                if (currentTimer == 0) {
+                if (sounds.containsKey(currentTimer)) {
+                    sounds.get(currentTimer).run();
+                }
+
+                if (currentTimer <= 0) {
                     this.cancel();
-                    WaitTask.this.onFinish.run();
+                    resetExp();
+                    if (WaitTask.this.onFinish != null) {
+                        WaitTask.this.onFinish.run();
+                    }
+                    return;
                 }
 
                 currentTimer--;
             }
-        }.runTaskTimer(Plugin.getInstance(), 0, this.timer * 20L);
+        }.runTaskTimer(Plugin.getInstance(), 0L, 20L);
 
-        return this.task;
+        return this;
     }
 
     public void cancel() {
-        this.task.cancel();
-        this.onCancel.run();
+        if (this.task != null) {
+            this.task.cancel();
+            this.task = null;
+        }
+        resetExp();
+        if (this.onCancel != null) {
+            this.onCancel.run();
+        }
     }
 
+    private void resetExp() {
+        if (!expChange) return;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            player.setLevel(0);
+            player.setExp(0f);
+        }
+    }
 
     public WaitTask onCancel(Runnable onCancel) {
-        this.onCancel = () -> {
-            if (expChange) {
-                for (Player player : Bukkit.getOnlinePlayers()) {
-                    player.setLevel(0);
-                    player.setExp(0);
-                }
-            }
-            onCancel.run();
-        };
+        this.onCancel = onCancel;
         return this;
     }
 
     public WaitTask messages(IntFunction<String> formatter, int... timers) {
-        for (int timer : timers) {
-            this.messages.put(timer, formatter.apply(timer));
-        }
+        for (int t : timers) this.messages.put(t, formatter.apply(t));
         return this;
     }
 
@@ -136,9 +129,7 @@ public class WaitTask {
     }
 
     public WaitTask titles(IntFunction<Title> formatter, int... timers) {
-        for (int timer : timers) {
-            this.titles.put(timer, formatter.apply(timer));
-        }
+        for (int t : timers) this.titles.put(t, formatter.apply(t));
         return this;
     }
 
