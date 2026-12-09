@@ -44,6 +44,10 @@ public class TeamSubCommand extends MGSubCommand {
                 if (args.length >= 3) {
                     try {
                         GameTeamColor color = GameTeamColor.valueOf(args[2].toUpperCase());
+                        if (findTeam(teamManager, color.name()).isPresent()) {
+                            player.sendMessage(Plugin.getPrefix() + "§cUne équipe de cette couleur existe déjà.");
+                            return;
+                        }
                         teamManager.createTeam(color);
                         player.sendMessage(Plugin.getPrefix() + "§aÉquipe " + color.getColor() + color.getDisplayName() + " §acréée.");
                     } catch (IllegalArgumentException e) {

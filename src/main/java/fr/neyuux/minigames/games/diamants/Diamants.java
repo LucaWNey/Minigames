@@ -8,6 +8,7 @@ import fr.neyuux.minigames.Games;
 import fr.neyuux.minigames.games.diamants.inventories.DiamantsConfigInv;
 import fr.neyuux.minigames.interfaces.Teams;
 import fr.neyuux.minigames.teams.GameTeam;
+import fr.neyuux.minigames.teams.GameTeamColor;
 import lombok.Getter;
 import org.bukkit.entity.Player;
 
@@ -40,8 +41,8 @@ public class Diamants extends GameClass implements Teams {
     }
 
     @Override
-    public Class<? extends GameTeam> getTeamClass() {
-        return DTeam.class;
+    public GameTeam createTeam(List<GamePlayer> players, GameTeamColor color) {
+        return new DTeam(players, color);
     }
 
     @Override
@@ -64,7 +65,7 @@ public class Diamants extends GameClass implements Teams {
 
     @Override
     public boolean canStart() {
-        return true;
+        return !gameManager.getPlayingPlayers().isEmpty();
     }
 
     @Override
@@ -79,6 +80,15 @@ public class Diamants extends GameClass implements Teams {
             currentGame.forceStop();
             currentGame = null;
         }
+    }
+
+    @Override
+    public boolean canTakeDamage() {
+        if (currentGame == null || currentGame.getCurrentExpedition() == null) return false;
+        Expedition exp = currentGame.getCurrentExpedition();
+        return exp.getPhase() == Expedition.ExpeditionPhase.FATAL_TRAP
+                && exp.getCurrentRoom() != null
+                && exp.getCurrentRoom().isFatal();
     }
 
     @Override
@@ -117,5 +127,12 @@ public class Diamants extends GameClass implements Teams {
 
         lines.add("");
         return lines;
+    }
+
+    @Override
+    public void processSpectator(GamePlayer gamePlayer) {
+        if (currentGame != null && currentGame.getCurrentExpedition() != null && gamePlayer instanceof DPlayer) {
+            currentGame.getCurrentExpedition().removePlayer((DPlayer) gamePlayer);
+        }
     }
 }

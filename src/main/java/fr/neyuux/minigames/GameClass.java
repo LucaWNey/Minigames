@@ -33,6 +33,22 @@ public abstract class GameClass {
     public abstract void stop();
 
 
+    public boolean canBreakBlocks() { return false; }
+
+    public boolean canPlaceBlocks() { return false; }
+
+    public boolean canTakeDamage() { return false; }
+
+    public boolean canPvP() { return false; }
+
+    public boolean canLoseFood() { return false; }
+
+    public boolean canDropItems() { return false; }
+
+    public boolean canInteractWithBlocks() { return false; }
+
+    public boolean canDamageMobs() { return false; }
+
     public void processSpectator(GamePlayer gamePlayer) {}
 
     public void processPlayer(GamePlayer gamePlayer) {}

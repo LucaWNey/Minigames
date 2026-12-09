@@ -4,6 +4,7 @@ import fr.neyuux.minigames.commands.MGMainCommand;
 import fr.neyuux.minigames.games.diamants.commands.DiamantsCommand;
 import fr.neyuux.minigames.items.CustomItemStack;
 import fr.neyuux.minigames.listeners.GlobalListener;
+import fr.neyuux.minigames.utils.NMSUtils;
 import io.github.pr0methean.betterrandom.prng.Pcg64Random;
 import io.github.pr0methean.betterrandom.seed.DefaultSeedGenerator;
 import lombok.Getter;
@@ -33,6 +34,7 @@ public class Plugin extends JavaPlugin {
 
     private GameManager gameManager;
     private ScoreboardManager scoreboardManager;
+    private ActionBarManager actionBarManager;
     private World world;
 
 
@@ -43,6 +45,8 @@ public class Plugin extends JavaPlugin {
         this.gameManager = new GameManager();
         this.scoreboardManager = new ScoreboardManager(this);
         this.scoreboardManager.start();
+        this.actionBarManager = new ActionBarManager(this);
+        this.actionBarManager.start();
         this.world = Bukkit.getWorld(WORLD_NAME);
         if (this.world == null) {
             this.getLogger().warning("Le monde '" + WORLD_NAME + "' est introuvable ! Utilisation du monde par défaut.");
@@ -59,8 +63,14 @@ public class Plugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (this.gameManager != null && this.gameManager.getGameClass() != null) {
+            this.gameManager.closeGame();
+        }
         if (this.scoreboardManager != null) {
             this.scoreboardManager.stop();
+        }
+        if (this.actionBarManager != null) {
+            this.actionBarManager.stop();
         }
         super.onDisable();
     }
@@ -82,21 +92,6 @@ public class Plugin extends JavaPlugin {
         setPlayerTabList(player, getPrefixWithoutArrow() + "\n" + "§fBienvenue sur la map de §c§lNeyuux_" + "\n" + "§bDev by §c§lNeyuux_§b & §c§lKamikalios" + "\n", "\n" + "§fMerci à moi même.");
     }
 
-    public static void setPlayerTabList(Player player, String header, String footer) {
-        IChatBaseComponent tabTitle = IChatBaseComponent.ChatSerializer.a("{\"text\": \"" + header + "\"}");
-        IChatBaseComponent tabFoot = IChatBaseComponent.ChatSerializer.a("{\"text\": \"" + footer + "\"}");
-        PacketPlayOutPlayerListHeaderFooter packet = new PacketPlayOutPlayerListHeaderFooter(tabTitle);
-        try {
-            Field field = packet.getClass().getDeclaredField("b");
-            field.setAccessible(true);
-            field.set(packet, tabFoot);
-        } catch (Exception e) {
-            e.printStackTrace();
-        } finally {
-            sendPacket(player, packet);
-        }
-    }
-
     public CommandMap getCommandMap() {
         return ((CraftServer) Bukkit.getServer()).getCommandMap();
     }
@@ -107,33 +102,12 @@ public class Plugin extends JavaPlugin {
     }
 
 
-    public static void sendPacket(Player player, Object packet) {
-        try {
-            Object handle = player.getClass().getMethod("getHandle").invoke(player);
-            Object playerConnection = handle.getClass().getField("playerConnection").get(handle);
-            playerConnection.getClass().getMethod("sendPacket", getNMSClass("Packet")).invoke(playerConnection, packet);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+    public static void setPlayerTabList(Player player, String header, String footer) {
+        NMSUtils.setTabList(player, header, footer);
     }
-
-    public static Class<?> getNMSClass(String name) {
-        try {
-            return Class.forName("net.minecraft.server."
-                    + Bukkit.getServer().getClass().getPackage().getName().split("\\.")[3] + "." + name);
-        } catch (ClassNotFoundException e) {
-            e.printStackTrace();
-        }
-        return null;
-    }
-
 
     public static void sendActionBar(Player p, String message) {
-        IChatBaseComponent cbc = IChatBaseComponent.ChatSerializer.a("{\"text\": \"" + message + "\"}");
-        PacketPlayOutChat ppoc = new PacketPlayOutChat(cbc, (byte) 2);
-        try {
-            ((CraftPlayer) p).getHandle().playerConnection.sendPacket(ppoc);
-        } catch (NullPointerException e) {e.printStackTrace();}
+        NMSUtils.sendActionBar(p, message);
     }
 
     public static void sendActionBarToAllPlayers(String msg) {

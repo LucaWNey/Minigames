@@ -34,6 +34,8 @@ public abstract class GamePlayer {
 
     public GamePlayer(UUID playerUuid) {
         this.playerUuid = playerUuid;
+        OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer(playerUuid);
+        this.op = offlinePlayer != null && offlinePlayer.isOp();
     }
 
     public GamePlayer(Player player) {
@@ -54,10 +56,6 @@ public abstract class GamePlayer {
         return offlinePlayer != null && offlinePlayer.isOnline();
     }
 
-    public boolean isOp() {
-        OfflinePlayer offlinePlayer = this.getOfflinePlayer();
-        return op || (offlinePlayer != null && offlinePlayer.isOp());
-    }
     public String getName() {
         OfflinePlayer offlinePlayer = this.getOfflinePlayer();
         return (offlinePlayer == null ? "PlaceHolder" : offlinePlayer.getName());

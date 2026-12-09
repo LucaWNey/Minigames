@@ -1,8 +1,9 @@
 package fr.neyuux.minigames.tasks;
 
+import fr.neyuux.minigames.ActionBarManager;
 import fr.neyuux.minigames.GameManager;
+import fr.neyuux.minigames.GamePlayer;
 import fr.neyuux.minigames.Plugin;
-import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.utils.Title;
 import lombok.Getter;
 import lombok.Setter;
@@ -14,6 +15,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntFunction;
 
@@ -29,12 +31,19 @@ public class WaitTask {
     private final Runnable onFinish;
     private final GameManager gameManager;
     private boolean expChange;
+    private boolean finished = false;
 
     private final Map<Integer, String> messages = new HashMap<>();
     private final Map<Integer, Title> titles = new HashMap<>();
+    private final Map<Integer, BiFunction<GamePlayer, Integer, Title>> playerTitles = new HashMap<>();
     private final Map<Integer, Runnable> sounds = new HashMap<>();
-    private BooleanSupplier cancelCondition;
 
+    private String actionBarKey;
+    private IntFunction<String> actionBarFormatter;
+    private BiFunction<GamePlayer, Integer, String> playerActionBarFormatter;
+
+    private BooleanSupplier cancelCondition;
+    private BooleanSupplier finishCondition;
     private BukkitTask task;
 
     public WaitTask(int timer, Runnable onFinish) {
@@ -45,12 +54,22 @@ public class WaitTask {
     }
 
     public WaitTask start() {
+        this.finished = false;
         this.task = new BukkitRunnable() {
             @Override
             public void run() {
-                if (gameManager.getCurrentState() != GameState.STARTING
-                        || (cancelCondition != null && cancelCondition.getAsBoolean())) {
+                if (cancelCondition != null && cancelCondition.getAsBoolean()) {
                     WaitTask.this.cancel();
+                    return;
+                }
+
+                if (finishCondition != null && finishCondition.getAsBoolean()) {
+                    WaitTask.this.finish();
+                    return;
+                }
+
+                if (currentTimer <= 0) {
+                    WaitTask.this.finish();
                     return;
                 }
 
@@ -58,6 +77,20 @@ public class WaitTask {
                     for (Player pls : Bukkit.getOnlinePlayers()) {
                         pls.setLevel(currentTimer);
                         pls.setExp(timer > 0 ? Math.max(0f, Math.min(1f, (float) currentTimer / (float) timer)) : 0f);
+                    }
+                }
+
+                if (actionBarKey != null) {
+                    ActionBarManager abm = Plugin.getInstance().getActionBarManager();
+                    if (playerActionBarFormatter != null) {
+                        for (GamePlayer gp : gameManager.getPlayers()) {
+                            Player p = gp.getPlayer();
+                            if (p != null) {
+                                abm.setPlayer(p, actionBarKey, playerActionBarFormatter.apply(gp, currentTimer));
+                            }
+                        }
+                    } else if (actionBarFormatter != null) {
+                        abm.setGlobal(actionBarKey, actionBarFormatter.apply(currentTimer));
                     }
                 }
 
@@ -69,17 +102,19 @@ public class WaitTask {
                     titles.get(currentTimer).sendAll();
                 }
 
-                if (sounds.containsKey(currentTimer)) {
-                    sounds.get(currentTimer).run();
+                if (playerTitles.containsKey(currentTimer)) {
+                    BiFunction<GamePlayer, Integer, Title> formatter = playerTitles.get(currentTimer);
+                    for (GamePlayer gp : gameManager.getPlayers()) {
+                        Player p = gp.getPlayer();
+                        if (p != null) {
+                            Title title = formatter.apply(gp, currentTimer);
+                            if (title != null) title.send(p);
+                        }
+                    }
                 }
 
-                if (currentTimer <= 0) {
-                    this.cancel();
-                    resetExp();
-                    if (WaitTask.this.onFinish != null) {
-                        WaitTask.this.onFinish.run();
-                    }
-                    return;
+                if (sounds.containsKey(currentTimer)) {
+                    sounds.get(currentTimer).run();
                 }
 
                 currentTimer--;
@@ -90,13 +125,32 @@ public class WaitTask {
     }
 
     public void cancel() {
+        if (this.finished) return;
+        this.finished = true;
+
         if (this.task != null) {
             this.task.cancel();
             this.task = null;
         }
         resetExp();
+        clearActionBar();
         if (this.onCancel != null) {
             this.onCancel.run();
+        }
+    }
+
+    public void finish() {
+        if (this.finished) return;
+        this.finished = true;
+
+        if (this.task != null) {
+            this.task.cancel();
+            this.task = null;
+        }
+        resetExp();
+        clearActionBar();
+        if (this.onFinish != null) {
+            this.onFinish.run();
         }
     }
 
@@ -105,6 +159,16 @@ public class WaitTask {
         for (Player player : Bukkit.getOnlinePlayers()) {
             player.setLevel(0);
             player.setExp(0f);
+        }
+    }
+
+    private void clearActionBar() {
+        if (actionBarKey == null) return;
+        ActionBarManager abm = Plugin.getInstance().getActionBarManager();
+        if (playerActionBarFormatter != null) {
+            Bukkit.getOnlinePlayers().forEach(p -> abm.removePlayer(p, actionBarKey));
+        } else {
+            abm.removeGlobal(actionBarKey);
         }
     }
 
@@ -133,8 +197,27 @@ public class WaitTask {
         return this;
     }
 
+    public WaitTask titles(BiFunction<GamePlayer, Integer, Title> formatter, int... timers) {
+        for (int t : timers) this.playerTitles.put(t, formatter);
+        return this;
+    }
+
     public WaitTask title(int timer, Title title) {
         this.titles.put(timer, title);
+        return this;
+    }
+
+    public WaitTask actionBar(String key, IntFunction<String> formatter) {
+        this.actionBarKey = key;
+        this.actionBarFormatter = formatter;
+        this.playerActionBarFormatter = null;
+        return this;
+    }
+
+    public WaitTask actionBar(String key, BiFunction<GamePlayer, Integer, String> formatter) {
+        this.actionBarKey = key;
+        this.playerActionBarFormatter = formatter;
+        this.actionBarFormatter = null;
         return this;
     }
 
@@ -149,6 +232,11 @@ public class WaitTask {
 
     public WaitTask cancelIf(BooleanSupplier condition) {
         this.cancelCondition = condition;
+        return this;
+    }
+
+    public WaitTask finishIf(BooleanSupplier condition) {
+        this.finishCondition = condition;
         return this;
     }
 }

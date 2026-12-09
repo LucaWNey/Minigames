@@ -16,7 +16,7 @@ public class DangerCard extends Card {
         ARAIGNEE,
         DERZEK,
         POULET,
-        LACHOSE,
+        TNT_RUN,
         BACKROOM,
     }
 

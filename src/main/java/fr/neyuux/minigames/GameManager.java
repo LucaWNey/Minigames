@@ -111,30 +111,38 @@ public class GameManager {
         this.currentState = GameState.STARTING;
 
         this.startTask = new WaitTask(10, () -> {
-            this.startTask = null;
-            setCurrentState(GameState.PLAYING);
-            gameClass.start();
-        })
-                .changeExp()
-                .onCancel(() -> {
-                    this.startTask = null;
-                    setCurrentState(GameState.WAITING);
-                })
-                .cancelIf(() -> !gameClass.canStart())
-                .messages(t -> "§eLancement du jeu dans §c§l" + t + "§c seconde" + (t > 1 ? "s" : "") + " !", 10, 9, 8, 7, 6, 5, 4, 3, 2, 1)
-                .title(10, Title.builder().title("§4§l10").subtitle("§c§oPréparation...").fadeInTime(15).showTime(30).fadeOutTime(15).build())
-                .title(5, Title.quick("§6§l5", "§cAttention !"))
-                .title(4, Title.quick("§e§l4", "§cAttention !"))
-                .title(3, Title.quick("§2§l3", "§6A vos marques..."))
-                .title(2, Title.quick("§a§l2", "§ePrêts ?"))
-                .title(1, Title.quick("§f§l1", "§aDécollage..."))
-                .sound(10, Sound.SUCCESSFUL_HIT, 8, 2.0f)
-                .sound(5, Sound.SUCCESSFUL_HIT, 8, 1.7f)
-                .sound(4, Sound.SUCCESSFUL_HIT, 8, 1.5f)
-                .sound(3, Sound.SUCCESSFUL_HIT, 8, 1.2f)
-                .sound(2, Sound.SUCCESSFUL_HIT, 8, 1.1f)
-                .sound(1, Sound.SUCCESSFUL_HIT, 8, 1.0f)
-                .start();
+                this.startTask = null;
+                setCurrentState(GameState.PLAYING);
+                for (GamePlayer gp : getPlayingPlayers()) {
+                    Player p = gp.getPlayer();
+                    if (p != null) {
+                        p.getInventory().clear();
+                        p.updateInventory();
+                    }
+                }
+                gameClass.start();
+            })
+            .changeExp()
+            .onCancel(() -> {
+                this.startTask = null;
+                setCurrentState(GameState.WAITING);
+            })
+            .cancelIf(() -> this.currentState != GameState.STARTING || !gameClass.canStart())
+            .actionBar("start_timer", t -> "§eDébut dans §c§l" + t + "s")
+            .messages(t -> "§eLancement du jeu dans §c§l" + t + "§c seconde" + (t > 1 ? "s" : "") + " !", 10, 9, 8, 7, 6, 5, 4, 3, 2, 1)
+            .title(10, Title.builder().title("§4§l10").subtitle("§c§oPréparation...").fadeInTime(15).showTime(30).fadeOutTime(15).build())
+            .title(5, Title.quick("§6§l5", "§cAttention !"))
+            .title(4, Title.quick("§e§l4", "§cAttention !"))
+            .title(3, Title.quick("§2§l3", "§6A vos marques..."))
+            .title(2, Title.quick("§a§l2", "§ePrêts ?"))
+            .title(1, Title.quick("§f§l1", "§aDécollage..."))
+            .sound(10, Sound.SUCCESSFUL_HIT, 8, 2.0f)
+            .sound(5, Sound.SUCCESSFUL_HIT, 8, 1.7f)
+            .sound(4, Sound.SUCCESSFUL_HIT, 8, 1.5f)
+            .sound(3, Sound.SUCCESSFUL_HIT, 8, 1.2f)
+            .sound(2, Sound.SUCCESSFUL_HIT, 8, 1.1f)
+            .sound(1, Sound.SUCCESSFUL_HIT, 8, 1.0f)
+            .start();
     }
 
     public void cancelStart() {
@@ -147,8 +155,23 @@ public class GameManager {
     public void stopGame() {
         if (this.gameClass == null) return;
         this.cancelStart();
+        Plugin.getInstance().getActionBarManager().clearAll();
         this.gameClass.stop();
+        this.teamManager.clearTeams();
+        GameTeamColor.resetNext();
         this.currentState = GameState.WAITING;
+
+        for (GamePlayer gp : this.players) {
+            if (gp.isSpectator()) {
+                this.processSpectator(gp);
+            } else {
+                this.processPlayer(gp);
+            }
+            Player p = gp.getPlayer();
+            if (p != null) {
+                Plugin.getInstance().getScoreboardManager().updateBoard(p);
+            }
+        }
     }
 
     public Optional<GamePlayer> getPlayer(UUID uuid) {

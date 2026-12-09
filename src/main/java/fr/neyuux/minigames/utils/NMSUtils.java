@@ -1,0 +1,131 @@
+package fr.neyuux.minigames.utils;
+
+import net.minecraft.server.v1_8_R3.*;
+import org.bukkit.craftbukkit.v1_8_R3.entity.CraftEntity;
+import org.bukkit.craftbukkit.v1_8_R3.entity.CraftLivingEntity;
+import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+
+import java.lang.reflect.Field;
+import java.util.Collection;
+
+public final class NMSUtils {
+
+    private NMSUtils() {
+    }
+
+    public static void sendPacket(Player player, Packet<?> packet) {
+        if (player == null || !player.isOnline() || packet == null) return;
+        ((CraftPlayer) player).getHandle().playerConnection.sendPacket(packet);
+    }
+
+    public static void sendPacket(Collection<Player> players, Packet<?> packet) {
+        for (Player player : players) {
+            sendPacket(player, packet);
+        }
+    }
+
+    /**
+     * Cache une entité pour un joueur précis (utile pour Backroom).
+     */
+    public static void hideEntity(Player viewer, Entity target) {
+        if (viewer == null || target == null) return;
+        sendPacket(viewer, new PacketPlayOutEntityDestroy(target.getEntityId()));
+    }
+
+    /**
+     * Réaffiche une LivingEntity précédemment cachée pour un joueur précis.
+     */
+    public static void showLivingEntity(Player viewer, LivingEntity target) {
+        if (viewer == null || target == null) return;
+        EntityLiving nmsEntity = ((CraftLivingEntity) target).getHandle();
+        sendPacket(viewer, new PacketPlayOutSpawnEntityLiving(nmsEntity));
+    }
+
+    /**
+     * Ajoute un PathfinderGoal à n'importe quel mob (EntityInsentient).
+     */
+    public static void addGoal(LivingEntity entity, int priority, PathfinderGoal goal) {
+        net.minecraft.server.v1_8_R3.Entity nms = ((CraftEntity) entity).getHandle();
+        if (nms instanceof EntityInsentient) {
+            ((EntityInsentient) nms).goalSelector.a(priority, goal);
+        }
+    }
+
+    /**
+     * Stoppe immédiatement la navigation en cours d'un mob.
+     */
+    public static void stopNavigation(LivingEntity entity) {
+        net.minecraft.server.v1_8_R3.Entity nms = ((CraftEntity) entity).getHandle();
+        if (nms instanceof EntityInsentient) {
+            ((EntityInsentient) nms).getNavigation().n();
+        }
+    }
+
+    public static EntityInsentient asInsentient(LivingEntity entity) {
+        net.minecraft.server.v1_8_R3.Entity nms = ((CraftEntity) entity).getHandle();
+        return (nms instanceof EntityInsentient) ? (EntityInsentient) nms : null;
+    }
+
+    public static void broadcastPacket(Packet<?> packet) {
+        if (packet == null) return;
+        for (Player player : org.bukkit.Bukkit.getOnlinePlayers()) {
+            sendPacket(player, packet);
+        }
+    }
+
+    public static byte toAngleByte(float angle) {
+        return (byte) ((int) (angle * 256.0F / 360.0F));
+    }
+
+    public static void sendActionBar(Player player, String message) {
+        if (player == null || !player.isOnline()) return;
+        IChatBaseComponent component = new ChatComponentText(message != null ? message : "");
+        sendPacket(player, new PacketPlayOutChat(component, (byte) 2));
+    }
+
+    public static void sendTitle(Player player, String title, String subtitle, int fadeIn, int stay, int fadeOut) {
+        if (player == null || !player.isOnline()) return;
+
+        sendPacket(player, new PacketPlayOutTitle(fadeIn, stay, fadeOut));
+        if (title != null) {
+            sendPacket(player, new PacketPlayOutTitle(
+                    PacketPlayOutTitle.EnumTitleAction.TITLE,
+                    new ChatComponentText(title)
+            ));
+        }
+        if (subtitle != null) {
+            sendPacket(player, new PacketPlayOutTitle(
+                    PacketPlayOutTitle.EnumTitleAction.SUBTITLE,
+                    new ChatComponentText(subtitle)
+            ));
+        }
+    }
+
+    public static void setTabList(Player player, String header, String footer) {
+        if (player == null || !player.isOnline()) return;
+
+        PacketPlayOutPlayerListHeaderFooter packet = new PacketPlayOutPlayerListHeaderFooter(
+                new ChatComponentText(header != null ? header : "")
+        );
+        try {
+            Field footerField = packet.getClass().getDeclaredField("b");
+            footerField.setAccessible(true);
+            footerField.set(packet, new ChatComponentText(footer != null ? footer : ""));
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        sendPacket(player, packet);
+    }
+
+    public static void setNoAI(LivingEntity entity, boolean noAI) {
+        if (entity == null) return;
+        net.minecraft.server.v1_8_R3.Entity nms = ((CraftEntity) entity).getHandle();
+        NBTTagCompound tag = new NBTTagCompound();
+        nms.c(tag);
+        tag.setInt("NoAI", noAI ? 1 : 0);
+        nms.f(tag);
+    }
+}

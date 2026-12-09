@@ -5,8 +5,21 @@ import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.GamePlayer;
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.enums.GameState;
+import org.bukkit.GameMode;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
@@ -54,6 +67,93 @@ public class GlobalListener extends GameListener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent ev) {
-        Plugin.getInstance().getScoreboardManager().deleteBoard(ev.getPlayer());
+        Plugin plugin = Plugin.getInstance();
+        plugin.getScoreboardManager().deleteBoard(ev.getPlayer());
+        plugin.getActionBarManager().clearPlayer(ev.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onBlockBreak(BlockBreakEvent ev) {
+        if (ev.getPlayer().getGameMode() == GameMode.CREATIVE) return;
+        if (!isPlaying() || !this.gameManager.getGameClass().canBreakBlocks()) {
+            ev.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onBlockPlace(BlockPlaceEvent ev) {
+        if (ev.getPlayer().getGameMode() == GameMode.CREATIVE) return;
+        if (!isPlaying() || !this.gameManager.getGameClass().canPlaceBlocks()) {
+            ev.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onFoodLevelChange(FoodLevelChangeEvent ev) {
+        if (!isPlaying() || !this.gameManager.getGameClass().canLoseFood()) {
+            ev.setCancelled(true);
+            ev.setFoodLevel(20);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onDrop(PlayerDropItemEvent ev) {
+        if (ev.getPlayer().getGameMode() == GameMode.CREATIVE) return;
+        if (!isPlaying() || !this.gameManager.getGameClass().canDropItems()) {
+            ev.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onPvP(EntityDamageByEntityEvent ev) {
+        if (!(ev.getEntity() instanceof Player) || !(ev.getDamager() instanceof Player)) return;
+        if (!isPlaying() || !this.gameManager.getGameClass().canPvP()) {
+            ev.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onDamage(EntityDamageEvent ev) {
+        if (ev.getEntity() instanceof Player) {
+            if (!isPlaying() || !this.gameManager.getGameClass().canTakeDamage()) {
+                ev.setCancelled(true);
+            }
+            return;
+        }
+
+        if (ev.getEntity() instanceof LivingEntity) {
+            if (ev instanceof EntityDamageByEntityEvent) {
+                Entity damager = ((EntityDamageByEntityEvent) ev).getDamager();
+                if (damager instanceof Player && ((Player) damager).getGameMode() == GameMode.CREATIVE) {
+                    return;
+                }
+            }
+            if (!isPlaying() || !this.gameManager.getGameClass().canDamageMobs()) {
+                ev.setCancelled(true);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onInteract(PlayerInteractEvent ev) {
+        if (ev.getPlayer().getGameMode() == GameMode.CREATIVE) return;
+        if (isPlaying() && this.gameManager.getGameClass().canInteractWithBlocks()) return;
+
+        if (ev.getAction() == Action.PHYSICAL) {
+            // Bloque l'écrasement des cultures et les plaques de pression
+            ev.setCancelled(true);
+            return;
+        }
+
+        if (ev.getAction() == Action.RIGHT_CLICK_BLOCK && ev.getClickedBlock() != null) {
+            // Bloque l'ouverture des coffres, trappes, portes, boutons... sans casser les items en main
+            ev.setUseInteractedBlock(Event.Result.DENY);
+        }
+    }
+
+
+    private boolean isPlaying() {
+        return this.gameManager.getGameClass() != null
+                && this.gameManager.getCurrentState() == GameState.PLAYING;
     }
 }

@@ -1,5 +1,6 @@
 package fr.neyuux.minigames.commands.subcommands;
 
+import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.GamePlayer;
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.commands.builder.MGCommand;
@@ -61,7 +62,7 @@ public class OpSubCommand extends MGSubCommand {
 
         if (action.equals("add")) {
             gameTarget.setOp(true);
-            target.getInventory().setItem(4, comparator.build());
+            target.getInventory().setItem(GameManager.CONFIG_ITEM_SLOT, comparator.build());
             player.sendMessage(Plugin.getPrefix() + "§a" + target.getName() + " est désormais OP.");
         } else if (action.equals("remove")) {
             gameTarget.setOp(false);

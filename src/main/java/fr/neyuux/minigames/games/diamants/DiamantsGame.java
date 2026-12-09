@@ -2,8 +2,14 @@ package fr.neyuux.minigames.games.diamants;
 
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.enums.GameState;
+import fr.neyuux.minigames.games.diamants.rooms.DRoomManager;
+import fr.neyuux.minigames.games.diamants.traps.DTrapManager;
+import fr.neyuux.minigames.teams.GameTeam;
+import fr.neyuux.minigames.teams.TeamManager;
 import lombok.Getter;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.entity.Player;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -14,6 +20,9 @@ public class DiamantsGame {
     private final Diamants diamants;
     private final List<DPlayer> players;
     private final Deck deck;
+    private final DRoomManager roomManager;
+    private final DTrapManager trapManager;
+
     private int currentExpeditionNumber = 0;
     private Expedition currentExpedition;
     private int treasureCount = 0;
@@ -24,6 +33,8 @@ public class DiamantsGame {
                 .map(gamePlayer -> (DPlayer) gamePlayer)
                 .collect(Collectors.toList());
         this.deck = new Deck();
+        this.roomManager = new DRoomManager();
+        this.trapManager = new DTrapManager();
     }
 
     public void start() {
@@ -31,7 +42,17 @@ public class DiamantsGame {
         deck.shuffle();
         treasureCount = 0;
         currentExpeditionNumber = 0;
-        players.forEach(DPlayer::resetForNewGame);
+
+        TeamManager teamManager = Plugin.getInstance().getGameManager().getTeamManager();
+        for (DPlayer player : players) {
+            player.resetForNewGame();
+            if (player.getTeam() == null) {
+                GameTeam team = teamManager.createTeam();
+                if (team != null) {
+                    team.join(player);
+                }
+            }
+        }
 
         startNextExpedition();
     }
@@ -42,8 +63,6 @@ public class DiamantsGame {
             return;
         }
 
-        players.forEach(DPlayer::resetForNewExpedition);
-
         List<DPlayer> activePlayers = players.stream()
                 .filter(p -> p.getPlayer() != null && p.getPlayer().isOnline())
                 .collect(Collectors.toList());
@@ -51,6 +70,16 @@ public class DiamantsGame {
         if (activePlayers.isEmpty()) {
             endGame();
             return;
+        }
+
+        for (DPlayer dp : activePlayers) {
+            dp.resetForNewExpedition();
+            Player p = dp.getPlayer();
+            if (p != null) {
+                p.setGameMode(GameMode.ADVENTURE);
+                p.setHealth(p.getMaxHealth());
+                p.setFoodLevel(20);
+            }
         }
 
         currentExpeditionNumber++;
@@ -92,8 +121,8 @@ public class DiamantsGame {
 
         Bukkit.broadcastMessage(Plugin.getPrefix() + "§6§l=== FIN DE LA PARTIE ===");
         if (winner != null) {
-            Bukkit.broadcastMessage(Plugin.getPrefix() + "§6§lGAGNANT : §e" + winner.getName() +
-                    " §7avec §e" + winner.getChestDiamonds() + " diamants§7!");
+            Bukkit.broadcastMessage(Plugin.getPrefix() + "§6§lGAGNANT : " + winner.getTeamColor() + winner.getName()
+                    + " §7avec §e" + winner.getChestDiamonds() + " diamants §7!");
         }
 
         Bukkit.broadcastMessage(Plugin.getPrefix() + "§7Scores finaux :");
@@ -106,7 +135,7 @@ public class DiamantsGame {
         Plugin.getInstance().getGameManager().setCurrentState(GameState.FINISHED);
     }
 
-    public DPlayer getDPlayer(org.bukkit.entity.Player player) {
+    public DPlayer getDPlayer(Player player) {
         return players.stream()
                 .filter(p -> p.getPlayerUuid().equals(player.getUniqueId()))
                 .findFirst()

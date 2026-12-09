@@ -13,7 +13,13 @@ import java.util.UUID;
 @ToString(callSuper = true)
 public class DPlayer extends GamePlayer {
 
-    private boolean advance = true;
+    public enum Choice {
+        UNDECIDED,
+        CONTINUE,
+        LEAVE
+    }
+
+    private Choice choice = Choice.UNDECIDED;
     private int chestDiamonds = 0;
     private int pocketDiamonds = 0;
 
@@ -23,6 +29,10 @@ public class DPlayer extends GamePlayer {
 
     public DPlayer(Player player) {
         super(player);
+    }
+
+    public boolean isAdvance() {
+        return this.choice != Choice.LEAVE;
     }
 
     public void addPocketDiamonds(int amount) {
@@ -41,7 +51,7 @@ public class DPlayer extends GamePlayer {
     }
 
     public void resetForNewExpedition() {
-        this.advance = true;
+        this.choice = Choice.UNDECIDED;
         this.pocketDiamonds = 0;
     }
 

@@ -1,0 +1,62 @@
+package fr.neyuux.minigames.utils;
+
+import org.bukkit.Location;
+import org.bukkit.World;
+
+public class Zone {
+
+    private final World world;
+    private final boolean isRadius;
+
+    // Mode cuboïde
+    private final double minX, minY, minZ;
+    private final double maxX, maxY, maxZ;
+
+    // Mode rayon
+    private final Location center;
+    private final double radiusSquared;
+
+    private Zone(World world, double x1, double y1, double z1, double x2, double y2, double z2) {
+        this.world = world;
+        this.isRadius = false;
+        this.minX = Math.min(x1, x2);
+        this.minY = Math.min(y1, y2);
+        this.minZ = Math.min(z1, z2);
+        this.maxX = Math.max(x1, x2);
+        this.maxY = Math.max(y1, y2);
+        this.maxZ = Math.max(z1, z2);
+        this.center = null;
+        this.radiusSquared = 0;
+    }
+
+    private Zone(Location center, double radius) {
+        this.world = center.getWorld();
+        this.isRadius = true;
+        this.center = center;
+        this.radiusSquared = radius * radius;
+        this.minX = this.minY = this.minZ = 0;
+        this.maxX = this.maxY = this.maxZ = 0;
+    }
+
+    public static Zone cuboid(World world, double x1, double y1, double z1, double x2, double y2, double z2) {
+        return new Zone(world, x1, y1, z1, x2, y2, z2);
+    }
+
+    public static Zone radius(Location center, double radius) {
+        return new Zone(center, radius);
+    }
+
+    public boolean contains(Location loc) {
+        if (loc == null || loc.getWorld() == null || !loc.getWorld().equals(this.world)) {
+            return false;
+        }
+
+        if (this.isRadius) {
+            return loc.distanceSquared(this.center) <= this.radiusSquared;
+        }
+
+        return loc.getX() >= minX && loc.getX() <= maxX
+                && loc.getY() >= minY && loc.getY() <= maxY
+                && loc.getZ() >= minZ && loc.getZ() <= maxZ;
+    }
+}

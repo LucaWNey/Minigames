@@ -1,0 +1,320 @@
+package fr.neyuux.minigames.utils;
+
+import net.minecraft.server.v1_8_R3.*;
+import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
+import org.bukkit.entity.Player;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * @author zyuiop (updated by Neyuux_)
+ */
+public class ScoreboardSign {
+
+    private boolean created = false;
+    private final VirtualTeam[] lines = new VirtualTeam[15];
+    private final Player player;
+    private String objectiveName;
+
+    public ScoreboardSign(Player player, String objectiveName) {
+        this.player = player;
+        this.objectiveName = truncate(objectiveName, 32);
+    }
+
+    public void create() {
+        if (created || !player.isOnline()) return;
+
+        PlayerConnection conn = getConnection();
+        conn.sendPacket(createObjectivePacket(0, objectiveName));
+        conn.sendPacket(setObjectiveSlot());
+
+        created = true;
+        for (int i = 0; i < lines.length; i++) {
+            if (lines[i] != null) {
+                sendLine(i);
+            }
+        }
+    }
+
+    public void destroy() {
+        if (!created) return;
+
+        if (player.isOnline()) {
+            PlayerConnection conn = getConnection();
+            conn.sendPacket(createObjectivePacket(1, null));
+            for (VirtualTeam team : lines) {
+                if (team != null) {
+                    conn.sendPacket(team.removeTeam());
+                }
+            }
+        }
+        created = false;
+    }
+
+    public void setObjectiveName(String name) {
+        String safeName = truncate(name, 32);
+        if (safeName.equals(this.objectiveName)) return;
+
+        this.objectiveName = safeName;
+        if (created && player.isOnline()) {
+            getConnection().sendPacket(createObjectivePacket(2, safeName));
+        }
+    }
+
+    public void setLine(int line, String value) {
+        if (line < 0 || line > 14) return;
+
+        VirtualTeam team = getOrCreateTeam(line);
+        String safeValue = value != null ? value : "";
+
+        // Évite le clignotement si la ligne n'a pas changé
+        if (team.getCurrentPlayer() != null && safeValue.equals(team.getValue())) {
+            return;
+        }
+
+        String old = team.getCurrentPlayer();
+        if (old != null && created && player.isOnline()) {
+            getConnection().sendPacket(removeLinePacket(old));
+        }
+
+        team.setValue(safeValue);
+        sendLine(line);
+    }
+
+    public void removeLine(int line) {
+        if (line < 0 || line > 14 || lines[line] == null) return;
+
+        VirtualTeam team = lines[line];
+        String old = team.getCurrentPlayer();
+
+        if (old != null && created && player.isOnline()) {
+            PlayerConnection conn = getConnection();
+            conn.sendPacket(removeLinePacket(old));
+            conn.sendPacket(team.removeTeam());
+        }
+
+        lines[line] = null;
+    }
+
+    public String getLine(int line) {
+        if (line < 0 || line > 14 || lines[line] == null) return null;
+        return lines[line].getValue();
+    }
+
+    private PlayerConnection getConnection() {
+        return ((CraftPlayer) player).getHandle().playerConnection;
+    }
+
+    private void sendLine(int line) {
+        if (line < 0 || line > 14 || !created || !player.isOnline()) return;
+
+        int score = 15 - line;
+        VirtualTeam val = getOrCreateTeam(line);
+        PlayerConnection conn = getConnection();
+
+        for (Packet<?> packet : val.sendLine()) {
+            conn.sendPacket(packet);
+        }
+        conn.sendPacket(sendScore(val.getCurrentPlayer(), score));
+        val.reset();
+    }
+
+    private VirtualTeam getOrCreateTeam(int line) {
+        if (lines[line] == null) {
+            lines[line] = new VirtualTeam("__fakeScore" + line);
+        }
+        return lines[line];
+    }
+
+    private PacketPlayOutScoreboardObjective createObjectivePacket(int mode, String displayName) {
+        PacketPlayOutScoreboardObjective packet = new PacketPlayOutScoreboardObjective();
+        setField(packet, "a", player.getName());
+        setField(packet, "d", mode);
+
+        if (mode == 0 || mode == 2) {
+            setField(packet, "b", displayName);
+            setField(packet, "c", IScoreboardCriteria.EnumScoreboardHealthDisplay.INTEGER);
+        }
+        return packet;
+    }
+
+    private PacketPlayOutScoreboardDisplayObjective setObjectiveSlot() {
+        PacketPlayOutScoreboardDisplayObjective packet = new PacketPlayOutScoreboardDisplayObjective();
+        setField(packet, "a", 1);
+        setField(packet, "b", player.getName());
+        return packet;
+    }
+
+    private PacketPlayOutScoreboardScore sendScore(String line, int score) {
+        PacketPlayOutScoreboardScore packet = new PacketPlayOutScoreboardScore(line);
+        setField(packet, "b", player.getName());
+        setField(packet, "c", score);
+        setField(packet, "d", PacketPlayOutScoreboardScore.EnumScoreboardAction.CHANGE);
+        return packet;
+    }
+
+    private PacketPlayOutScoreboardScore removeLinePacket(String line) {
+        return new PacketPlayOutScoreboardScore(line);
+    }
+
+    private static String truncate(String text, int maxLen) {
+        if (text == null) return "";
+        if (text.length() <= maxLen) return text;
+        String cut = text.substring(0, maxLen);
+        return cut.endsWith("§") ? cut.substring(0, maxLen - 1) : cut;
+    }
+
+    public static class VirtualTeam {
+        private final String name;
+        private String prefix = "";
+        private String suffix = "";
+        private String currentPlayer;
+        private String oldPlayer;
+
+        private boolean prefixChanged, suffixChanged, playerChanged = false;
+        private boolean first = true;
+
+        private VirtualTeam(String name) {
+            this.name = name;
+        }
+
+        public String getPrefix() { return prefix; }
+        public String getSuffix() { return suffix; }
+        public String getCurrentPlayer() { return currentPlayer; }
+
+        public String getValue() {
+            return prefix + (currentPlayer != null ? currentPlayer : "") + suffix;
+        }
+
+        public void setPrefix(String prefix) {
+            if (this.prefix == null || !this.prefix.equals(prefix)) {
+                this.prefixChanged = true;
+            }
+            this.prefix = prefix;
+        }
+
+        public void setSuffix(String suffix) {
+            if (this.suffix == null || !this.suffix.equals(suffix)) {
+                this.suffixChanged = true;
+            }
+            this.suffix = suffix;
+        }
+
+        public void setPlayer(String name) {
+            if (this.currentPlayer == null || !this.currentPlayer.equals(name)) {
+                this.playerChanged = true;
+            }
+            this.oldPlayer = this.currentPlayer;
+            this.currentPlayer = name;
+        }
+
+        public void setValue(String value) {
+            String safe = truncate(value, 48);
+
+            if (safe.length() <= 16) {
+                setPrefix("");
+                setPlayer(safe);
+                setSuffix("");
+                return;
+            }
+
+            // Découpe sans couper au milieu d'un code couleur §
+            int split1 = 16;
+            if (safe.charAt(split1 - 1) == '§') split1--;
+            String part1 = safe.substring(0, split1);
+            String rest = safe.substring(split1);
+
+            if (rest.length() <= 16) {
+                setPrefix(part1);
+                setPlayer(rest);
+                setSuffix("");
+                return;
+            }
+
+            int split2 = 16;
+            if (rest.charAt(split2 - 1) == '§') split2--;
+            String part2 = rest.substring(0, split2);
+            String part3 = truncate(rest.substring(split2), 16);
+
+            setPrefix(part1);
+            setPlayer(part2);
+            setSuffix(part3);
+        }
+
+        private PacketPlayOutScoreboardTeam createPacket(int mode) {
+            PacketPlayOutScoreboardTeam packet = new PacketPlayOutScoreboardTeam();
+            setField(packet, "a", name);
+            setField(packet, "h", mode);
+            setField(packet, "b", "");
+            setField(packet, "c", prefix);
+            setField(packet, "d", suffix);
+            setField(packet, "i", 0);
+            setField(packet, "e", "always");
+            setField(packet, "f", 0);
+            return packet;
+        }
+
+        public PacketPlayOutScoreboardTeam removeTeam() {
+            PacketPlayOutScoreboardTeam packet = new PacketPlayOutScoreboardTeam();
+            setField(packet, "a", name);
+            setField(packet, "h", 1);
+            first = true;
+            return packet;
+        }
+
+        public Iterable<PacketPlayOutScoreboardTeam> sendLine() {
+            List<PacketPlayOutScoreboardTeam> packets = new ArrayList<>();
+
+            if (first) {
+                packets.add(createPacket(0));
+            } else if (prefixChanged || suffixChanged) {
+                packets.add(createPacket(2));
+            }
+
+            if (first || playerChanged) {
+                if (oldPlayer != null) {
+                    packets.add(addOrRemovePlayer(4, oldPlayer));
+                }
+                packets.add(addOrRemovePlayer(3, currentPlayer));
+            }
+
+            if (first) first = false;
+            return packets;
+        }
+
+        public void reset() {
+            prefixChanged = false;
+            suffixChanged = false;
+            playerChanged = false;
+            oldPlayer = null;
+        }
+
+        @SuppressWarnings("unchecked")
+        public PacketPlayOutScoreboardTeam addOrRemovePlayer(int mode, String playerName) {
+            PacketPlayOutScoreboardTeam packet = new PacketPlayOutScoreboardTeam();
+            setField(packet, "a", name);
+            setField(packet, "h", mode);
+
+            try {
+                Field f = packet.getClass().getDeclaredField("g");
+                f.setAccessible(true);
+                ((List<String>) f.get(packet)).add(playerName);
+            } catch (NoSuchFieldException | IllegalAccessException e) {
+                e.printStackTrace();
+            }
+            return packet;
+        }
+    }
+
+    private static void setField(Object edit, String fieldName, Object value) {
+        try {
+            Field field = edit.getClass().getDeclaredField(fieldName);
+            field.setAccessible(true);
+            field.set(edit, value);
+        } catch (NoSuchFieldException | IllegalAccessException e) {
+            e.printStackTrace();
+        }
+    }
+}
