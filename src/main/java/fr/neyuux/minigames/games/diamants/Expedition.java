@@ -358,6 +358,12 @@ public class Expedition {
         }
     }
 
+    public boolean skipCurrentPhase() {
+        if (this.currentTask == null) return false;
+        this.currentTask.finish();
+        return true;
+    }
+
     private void applySafeCardEffect(Card card) {
         if (card instanceof DangerCard) {
             DangerCard danger = (DangerCard) card;

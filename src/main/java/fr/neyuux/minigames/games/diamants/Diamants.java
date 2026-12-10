@@ -5,6 +5,7 @@ import fr.neyuux.minigames.GameClass;
 import fr.neyuux.minigames.GameListener;
 import fr.neyuux.minigames.GamePlayer;
 import fr.neyuux.minigames.Games;
+import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.games.diamants.inventories.DiamantsConfigInv;
 import fr.neyuux.minigames.interfaces.Teams;
 import fr.neyuux.minigames.teams.GameTeam;
@@ -95,6 +96,35 @@ public class Diamants extends GameClass implements Teams {
     public List<String> getScoreboardLines(GamePlayer gamePlayer) {
         if (currentGame == null || !(gamePlayer instanceof DPlayer)) {
             return super.getScoreboardLines(gamePlayer);
+        }
+
+        if (gameManager.getCurrentState() == GameState.FINISHED) {
+            DPlayer dPlayer = (DPlayer) gamePlayer;
+            List<String> lines = new ArrayList<>();
+            lines.add("");
+            lines.add("§6§lClassement Final");
+            lines.add("");
+
+            List<List<DPlayer>> ranking = currentGame.getFinalRanking();
+            String[] colors = {"§6#1 ", "§7#2 ", "§c#3 ", "§8#4 ", "§8#5 "};
+            int shown = 0;
+
+            for (int i = 0; i < ranking.size() && shown < 5; i++) {
+                String prefix = (i < colors.length) ? colors[i] : "§8#" + (i + 1) + " ";
+                for (DPlayer dp : ranking.get(i)) {
+                    if (shown >= 5) break;
+                    lines.add(prefix + dp.getTeamColor() + dp.getName() + " §8: §b" + dp.getChestDiamonds() + "◆");
+                    shown++;
+                }
+            }
+
+            int myRank = currentGame.getFinalRank(dPlayer);
+            if (myRank != -1) {
+                lines.add("");
+                lines.add("§fTon rang : §e#" + myRank + " §7(§b" + dPlayer.getChestDiamonds() + "◆§7)");
+            }
+            lines.add("");
+            return lines;
         }
 
         DPlayer dPlayer = (DPlayer) gamePlayer;

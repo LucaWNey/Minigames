@@ -51,7 +51,11 @@ public class DTntRunTrap extends DAbstractFatalTrap {
 
                     Location loc = player.getLocation();
                     if (loc.getY() <= deathY) {
-                        expedition.eliminatePlayer(dp);
+                        if (expedition != null) {
+                            expedition.eliminatePlayer(dp);
+                        } else {
+                            player.teleport(center);
+                        }
                         continue;
                     }
 

@@ -4,14 +4,22 @@ import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.games.diamants.rooms.DRoomManager;
 import fr.neyuux.minigames.games.diamants.traps.DTrapManager;
+import fr.neyuux.minigames.tasks.WaitTask;
 import fr.neyuux.minigames.teams.GameTeam;
 import fr.neyuux.minigames.teams.TeamManager;
+import fr.neyuux.minigames.utils.Title;
 import lombok.Getter;
-import org.bukkit.Bukkit;
-import org.bukkit.GameMode;
+import org.bukkit.*;
+import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.meta.FireworkMeta;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 @Getter
@@ -26,6 +34,9 @@ public class DiamantsGame {
     private int currentExpeditionNumber = 0;
     private Expedition currentExpedition;
     private int treasureCount = 0;
+    private final List<List<DPlayer>> finalRanking = new ArrayList<>();
+    private final List<BukkitTask> endGameTasks = new ArrayList<>();
+    private WaitTask endGameWaitTask;
 
     public DiamantsGame(Diamants diamants) {
         this.diamants = diamants;
@@ -104,35 +115,187 @@ public class DiamantsGame {
             currentExpedition.cancel();
             currentExpedition = null;
         }
+        if (endGameWaitTask != null) {
+            endGameWaitTask.cancel();
+            endGameWaitTask = null;
+        }
+        for (BukkitTask task : endGameTasks) {
+            if (task != null) task.cancel();
+        }
+        endGameTasks.clear();
     }
 
     public void endGame() {
         forceStop();
+        Plugin.getInstance().getGameManager().setCurrentState(GameState.FINISHED);
 
-        DPlayer winner = null;
-        int maxDiamonds = -1;
+        // Calcul du classement groupé par score décroissant
+        this.finalRanking.clear();
+        TreeMap<Integer, List<DPlayer>> grouped = new TreeMap<>(Collections.reverseOrder());
+        for (DPlayer dp : players) {
+            grouped.computeIfAbsent(dp.getChestDiamonds(), k -> new ArrayList<>()).add(dp);
+        }
+        this.finalRanking.addAll(grouped.values());
 
-        for (DPlayer player : players) {
-            if (player.getChestDiamonds() > maxDiamonds) {
-                maxDiamonds = player.getChestDiamonds();
-                winner = player;
+        Location podiumSpawn = roomManager.getPodiumSpawn();
+        Title endTitle = Title.builder()
+                .title("§6§lFIN DE LA PARTIE")
+                .subtitle("§7Révélation du podium...")
+                .fadeInTime(10)
+                .showTime(40)
+                .fadeOutTime(10)
+                .build();
+
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            p.setGameMode(GameMode.ADVENTURE);
+            p.setHealth(p.getMaxHealth());
+            p.setFoodLevel(20);
+            if (podiumSpawn != null) {
+                p.teleport(podiumSpawn);
+            }
+            endTitle.send(p);
+            p.playSound(p.getLocation(), Sound.CHICKEN_EGG_POP, 1.2f, 1.0f);
+            Plugin.getInstance().getScoreboardManager().updateBoard(p);
+        }
+
+        // révélation progressive du podium
+        long delay = 50L; // suspense initial
+
+        if (finalRanking.size() >= 3) {
+            scheduleEndTask(delay, () -> revealPodiumStep(3, finalRanking.get(2), roomManager.getPodiumThird(), "§6#3", 0.9f));
+            delay += 40L;
+        }
+
+        if (finalRanking.size() >= 2) {
+            scheduleEndTask(delay, () -> revealPodiumStep(2, finalRanking.get(1), roomManager.getPodiumSecond(), "§7#2", 1.1f));
+            delay += 40L;
+        }
+
+        if (!finalRanking.isEmpty()) {
+            scheduleEndTask(delay, () -> revealWinner(finalRanking.get(0)));
+        }
+
+        // task de end
+        scheduleEndTask(delay + 20L, () -> {
+            this.endGameWaitTask = new WaitTask(12, () -> {
+                this.endGameWaitTask = null;
+                Plugin.getInstance().getGameManager().stopGame();
+            })
+                    .actionBar("diamants_end", t -> "§7Retour au jeu dans §e" + t + "s")
+                    .start();
+        });
+    }
+
+    private void revealPodiumStep(int rank, List<DPlayer> group, Location stepLoc, String rankPrefix, float pitch) {
+        teleportGroupToStep(group, stepLoc);
+
+        String names = formatGroupNames(group);
+        int score = group.get(0).getChestDiamonds();
+
+        Bukkit.broadcastMessage(Plugin.getPrefix() + rankPrefix + " " + names + " §8- §b" + score + " diamants");
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            p.playSound(p.getLocation(), Sound.LEVEL_UP, 1.0f, pitch);
+        }
+    }
+
+    private void revealWinner(List<DPlayer> winners) {
+        Location firstStep = roomManager.getPodiumFirst();
+        teleportGroupToStep(winners, firstStep);
+
+        String winnerNames = formatGroupNames(winners);
+        int score = winners.get(0).getChestDiamonds();
+        boolean tie = winners.size() > 1;
+
+        Title winTitle = Title.builder()
+                .title(tie ? "§6§lVAINQUEURS !" : "§6§lVAINQUEUR !")
+                .subtitle(winnerNames + " §8(§b" + score + " ◆§8)")
+                .fadeInTime(10)
+                .showTime(70)
+                .fadeOutTime(20)
+                .build();
+
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            winTitle.send(p);
+            p.playSound(p.getLocation(), Sound.WITHER_DEATH, 1.0f, 1.0f);
+        }
+
+        broadcastFinalRanking();
+        launchCelebrationFireworks(firstStep);
+    }
+
+    private void broadcastFinalRanking() {
+        Bukkit.broadcastMessage("§8§m----------------------------------------");
+        Bukkit.broadcastMessage(Plugin.getPrefix() + "§6§lCLASSEMENT FINAL");
+        Bukkit.broadcastMessage("");
+
+        String[] rankColors = {"§6§l#1", "§7§l#2", "§c§l#3"};
+        for (int i = 0; i < finalRanking.size(); i++) {
+            List<DPlayer> group = finalRanking.get(i);
+            String prefix = (i < rankColors.length) ? rankColors[i] : "§8#" + (i + 1);
+            int score = group.get(0).getChestDiamonds();
+            Bukkit.broadcastMessage(" " + prefix + " " + formatGroupNames(group) + " §8» §b" + score + " diamants");
+        }
+        Bukkit.broadcastMessage("§8§m----------------------------------------");
+    }
+
+    private void teleportGroupToStep(List<DPlayer> group, Location stepLoc) {
+        if (stepLoc == null) return;
+        for (DPlayer dp : group) {
+            Player p = dp.getPlayer();
+            if (p != null && p.isOnline()) {
+                p.teleport(stepLoc);
             }
         }
+    }
 
-        Bukkit.broadcastMessage(Plugin.getPrefix() + "§6§l=== FIN DE LA PARTIE ===");
-        if (winner != null) {
-            Bukkit.broadcastMessage(Plugin.getPrefix() + "§6§lGAGNANT : " + winner.getTeamColor() + winner.getName()
-                    + " §7avec §e" + winner.getChestDiamonds() + " diamants §7!");
+    private String formatGroupNames(List<DPlayer> group) {
+        return group.stream()
+                .map(dp -> dp.getTeamColor() + dp.getName())
+                .collect(Collectors.joining("§7, "));
+    }
+
+    private void launchCelebrationFireworks(Location origin) {
+        if (origin == null || origin.getWorld() == null) return;
+
+        Color[] colors = {Color.AQUA, Color.YELLOW, Color.LIME, Color.ORANGE, Color.FUCHSIA};
+        for (int i = 0; i < 6; i++) {
+            scheduleEndTask(i * 15L, () -> {
+                Location loc = origin.clone().add(
+                        (Plugin.RANDOM.nextDouble() - 0.5) * 4.0,
+                        1.0,
+                        (Plugin.RANDOM.nextDouble() - 0.5) * 4.0
+                );
+                Firework fw = loc.getWorld().spawn(loc, Firework.class);
+                FireworkMeta meta = fw.getFireworkMeta();
+                meta.addEffect(FireworkEffect.builder()
+                        .with(FireworkEffect.Type.BALL_LARGE)
+                        .withColor(colors[Plugin.RANDOM.nextInt(colors.length)])
+                        .withFade(Color.WHITE)
+                        .flicker(true)
+                        .trail(true)
+                        .build());
+                meta.setPower(1);
+                fw.setFireworkMeta(meta);
+            });
         }
+    }
 
-        Bukkit.broadcastMessage(Plugin.getPrefix() + "§7Scores finaux :");
-        for (DPlayer player : players) {
-            String color = (player == winner) ? "§6" : "§7";
-            Bukkit.broadcastMessage(Plugin.getPrefix() + color + player.getName() + " : " + player.getChestDiamonds() + " diamants");
+    private void scheduleEndTask(long delayTicks, Runnable action) {
+        endGameTasks.add(new BukkitRunnable() {
+            @Override
+            public void run() {
+                action.run();
+            }
+        }.runTaskLater(Plugin.getInstance(), delayTicks));
+    }
+
+    public int getFinalRank(DPlayer target) {
+        for (int i = 0; i < finalRanking.size(); i++) {
+            if (finalRanking.get(i).contains(target)) {
+                return i + 1;
+            }
         }
-
-        players.forEach(DPlayer::resetForNewExpedition);
-        Plugin.getInstance().getGameManager().setCurrentState(GameState.FINISHED);
+        return -1;
     }
 
     public DPlayer getDPlayer(Player player) {

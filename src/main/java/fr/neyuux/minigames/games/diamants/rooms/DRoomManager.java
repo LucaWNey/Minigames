@@ -13,6 +13,7 @@ import org.bukkit.Sound;
 import org.bukkit.World;
 
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Getter
@@ -21,11 +22,21 @@ public class DRoomManager {
     private final DRoom entranceRoom;
     private final DRoom diamondsRoom;
     private final DRoom treasureRoom;
+    private final Location podiumSpawn;
+    private final Location podiumFirst;
+    private final Location podiumSecond;
+    private final Location podiumThird;
     private final Map<DangerCard.DangerCardType, DRoom> safeDangerRooms = new EnumMap<>(DangerCard.DangerCardType.class);
     private final Map<DangerCard.DangerCardType, DRoom> fatalDangerRooms = new EnumMap<>(DangerCard.DangerCardType.class);
 
     public DRoomManager() {
         World world = Plugin.getInstance().getWorld();
+
+        // Salle Podium (coordonnées temporaires)
+        this.podiumSpawn = LocationUtils.of(world, 0.5, 65, -50.5, 0, 0);
+        this.podiumFirst = LocationUtils.of(world, 0.5, 67, -42.5, 180, 0);
+        this.podiumSecond = LocationUtils.of(world, -2.5, 66, -42.5, 180, 0);
+        this.podiumThird = LocationUtils.of(world, 3.5, 65.5, -42.5, 180, 0);
 
         // Entrée du temple (cas spécial : pas d'échelle pour rentrer)
         this.entranceRoom = DRoom.builder()
@@ -107,5 +118,24 @@ public class DRoomManager {
             return isFatalDanger ? fatalDangerRooms.get(type) : safeDangerRooms.get(type);
         }
         return entranceRoom;
+    }
+
+    public Map<String, Location> getTeleportLocations() {
+        Map<String, Location> map = new LinkedHashMap<>();
+        map.put("entrance", entranceRoom.getSpawn());
+        map.put("diamonds", diamondsRoom.getSpawn());
+        map.put("treasure", treasureRoom.getSpawn());
+        map.put("podium", podiumSpawn);
+        map.put("podium_1", podiumFirst);
+        map.put("podium_2", podiumSecond);
+        map.put("podium_3", podiumThird);
+
+        for (Map.Entry<DangerCard.DangerCardType, DRoom> e : safeDangerRooms.entrySet()) {
+            map.put("safe_" + e.getKey().name().toLowerCase(), e.getValue().getSpawn());
+        }
+        for (Map.Entry<DangerCard.DangerCardType, DRoom> e : fatalDangerRooms.entrySet()) {
+            map.put("fatal_" + e.getKey().name().toLowerCase(), e.getValue().getSpawn());
+        }
+        return map;
     }
 }

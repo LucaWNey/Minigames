@@ -12,6 +12,11 @@ import java.util.List;
 
 public class ScoreboardManager {
 
+    private static final String[] EMPTY_LINE_KEYS = {
+            "§0", "§1", "§2", "§3", "§4", "§5", "§6", "§7",
+            "§8", "§9", "§a", "§b", "§c", "§d", "§e"
+    };
+
     private final Plugin plugin;
     private BukkitTask updateTask;
 
@@ -82,26 +87,18 @@ public class ScoreboardManager {
                 "§fJeu : §eLobby",
                 "§fJoueurs : §a" + Bukkit.getOnlinePlayers().size(),
                 "",
-                "§7§oplay.tonserveur.fr"
+                "§7§oMap by §c§l§oNeyuux_"
         );
     }
 
-    /**
-     * Rend les lignes vides uniques (Netherboard supprime les lignes identiques)
-     * et tronque à 40 caractères (limite Spigot 1.8.8).
-     */
     private String[] formatLines(List<String> lines) {
         String[] result = new String[lines.size()];
-        StringBuilder emptySpaces = new StringBuilder();
+        int emptyIndex = 0;
 
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             if (line == null || line.isEmpty()) {
-                emptySpaces.append(" ");
-                line = emptySpaces.toString();
-            }
-            if (line.length() > 40) {
-                line = line.substring(0, 40);
+                line = EMPTY_LINE_KEYS[emptyIndex++ % EMPTY_LINE_KEYS.length];
             }
             result[i] = line;
         }

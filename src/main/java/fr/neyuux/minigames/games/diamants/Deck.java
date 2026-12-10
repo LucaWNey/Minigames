@@ -28,4 +28,10 @@ public class Deck {
         if (deck.isEmpty()) return null;
         return deck.remove(0);
     }
+
+    public void pushTop(Card card) {
+        if (card != null) {
+            this.deck.add(0, card);
+        }
+    }
 }

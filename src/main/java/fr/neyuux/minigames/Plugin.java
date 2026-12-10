@@ -1,7 +1,7 @@
 package fr.neyuux.minigames;
 
 import fr.neyuux.minigames.commands.MGMainCommand;
-import fr.neyuux.minigames.games.diamants.commands.DiamantsCommand;
+import fr.neyuux.minigames.games.diamants.commands.builder.DiamantsCommand;
 import fr.neyuux.minigames.items.CustomItemStack;
 import fr.neyuux.minigames.listeners.GlobalListener;
 import fr.neyuux.minigames.utils.NMSUtils;
@@ -9,19 +9,13 @@ import io.github.pr0methean.betterrandom.prng.Pcg64Random;
 import io.github.pr0methean.betterrandom.seed.DefaultSeedGenerator;
 import lombok.Getter;
 import lombok.NonNull;
-import net.minecraft.server.v1_8_R3.IChatBaseComponent;
-import net.minecraft.server.v1_8_R3.PacketPlayOutChat;
-import net.minecraft.server.v1_8_R3.PacketPlayOutPlayerListHeaderFooter;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.command.CommandMap;
 import org.bukkit.craftbukkit.v1_8_R3.CraftServer;
-import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
-
-import java.lang.reflect.Field;
 
 @Getter
 public class Plugin extends JavaPlugin {
