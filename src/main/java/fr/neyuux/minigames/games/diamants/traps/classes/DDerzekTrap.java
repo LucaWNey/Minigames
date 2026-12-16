@@ -30,6 +30,7 @@ public class DDerzekTrap extends DAbstractFatalTrap {
 
     private static final long CAGE_BREAK_DELAY_TICKS = 50L;
     private static final double MOVE_SPEED = 1D;
+    private static final double SPEED_MULTIPLIER_PER_SECOND = 1.01;
     private static final double ATTACK_RANGE_SQ = 7.2;
     private static final double ATTACK_DAMAGE = 10.0;
     private static final int ATTACK_COOLDOWN_TICKS = 10;
@@ -160,6 +161,8 @@ public class DDerzekTrap extends DAbstractFatalTrap {
     private void startChaseLoop(List<DPlayer> victims) {
         trackTask(new BukkitRunnable() {
             private int ticksSinceLastAttack = ATTACK_COOLDOWN_TICKS;
+            private int elapsedTicks = 0;
+            private double currentSpeed = MOVE_SPEED;
             private int detourTicks = 0;
             private double detourAngle = 0;
 
@@ -171,6 +174,11 @@ public class DDerzekTrap extends DAbstractFatalTrap {
                 }
 
                 ticksSinceLastAttack += 2;
+                elapsedTicks += 2;
+                if (elapsedTicks % 20 == 0) {
+                    currentSpeed *= SPEED_MULTIPLIER_PER_SECOND;
+                }
+
                 Location npcLoc = derzekNpc.getLocation();
                 Player target = LocationUtils.getNearestPlayer(npcLoc, victims);
                 if (target == null) return;
@@ -190,26 +198,23 @@ public class DDerzekTrap extends DAbstractFatalTrap {
                     Vector baseDir = new Vector(dx, 0, dz).normalize();
                     Location next = null;
 
-                    // Si un contournement est en cours, on le maintient quelques ticks pour bien sortir de l'obstacle
                     if (detourTicks > 0) {
                         detourTicks--;
-                        next = tryMove(npcLoc, rotateY(baseDir, detourAngle));
+                        next = tryMove(npcLoc, rotateY(baseDir, detourAngle), currentSpeed);
                         if (next == null) detourTicks = 0;
                     }
 
-                    // Sinon on avance droit vers le joueur
                     if (next == null) {
-                        next = tryMove(npcLoc, baseDir);
+                        next = tryMove(npcLoc, baseDir, currentSpeed);
                     }
 
-                    // Si bloqué, on cherche un angle libre (jusqu'à ±135° pour sortir d'un renfoncement)
                     if (next == null) {
                         double[] angles = {45, -45, 90, -90, 135, -135};
                         for (double deg : angles) {
-                            next = tryMove(npcLoc, rotateY(baseDir, deg));
+                            next = tryMove(npcLoc, rotateY(baseDir, deg), currentSpeed);
                             if (next != null) {
                                 detourAngle = deg;
-                                detourTicks = 6; // Maintient le contournement ~0.6s
+                                detourTicks = 6;
                                 break;
                             }
                         }
@@ -243,14 +248,17 @@ public class DDerzekTrap extends DAbstractFatalTrap {
     }
 
     private Location tryMove(Location origin, Vector unitDir) {
-        Location next = origin.clone().add(unitDir.clone().multiply(MOVE_SPEED));
+        return tryMove(origin, unitDir, MOVE_SPEED);
+    }
+
+    private Location tryMove(Location origin, Vector unitDir, double speed) {
+        Location next = origin.clone().add(unitDir.clone().multiply(speed));
 
         boolean feetBlocked = isAreaBlocked(next, 0.1);
         boolean bodyBlocked = isAreaBlocked(next, 1.0);
         boolean headBlocked = isAreaBlocked(next, 1.75);
 
         if (!feetBlocked && !bodyBlocked && !headBlocked) {
-            // Gravité uniquement s'il n'y a plus de sol sous les pieds, avec recalage propre sur le bloc
             if (!isAreaBlocked(next, -0.15)) {
                 next.add(0, -0.5, 0);
                 if (isAreaBlocked(next, 0.0)) {
@@ -260,7 +268,6 @@ public class DDerzekTrap extends DAbstractFatalTrap {
             return next;
         }
 
-        // Monte une marche d'1 bloc uniquement si tout le corps + la tête passent au-dessus
         if (feetBlocked && !bodyBlocked && !headBlocked && !isAreaBlocked(next, 2.0)) {
             next.setY(Math.floor(next.getY()) + 1.0);
             return next;

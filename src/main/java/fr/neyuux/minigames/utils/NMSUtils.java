@@ -10,6 +10,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 
+import javax.annotation.Nullable;
 import java.lang.reflect.Field;
 import java.util.Collection;
 
@@ -183,5 +184,21 @@ public final class NMSUtils {
 
         NBTTagCompound tag = nms.getTag();
         return tag.hasKey(key) ? tag.getString(key) : null;
+    }
+
+    /**
+     * Définit le nom affiché dans la TabList via NMS
+     * Passer null réinitialise le nom par défaut
+     */
+    public static void setTabListName(Player target, @Nullable String displayName) {
+        if (target == null || !target.isOnline()) return;
+
+        EntityPlayer nmsTarget = ((CraftPlayer) target).getHandle();
+        nmsTarget.listName = (displayName != null) ? new ChatComponentText(displayName) : null;
+
+        broadcastPacket(new PacketPlayOutPlayerInfo(
+                PacketPlayOutPlayerInfo.EnumPlayerInfoAction.UPDATE_DISPLAY_NAME,
+                nmsTarget
+        ));
     }
 }

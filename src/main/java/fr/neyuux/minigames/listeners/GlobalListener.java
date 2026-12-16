@@ -26,6 +26,7 @@ import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.projectiles.ProjectileSource;
 
+import javax.annotation.Nullable;
 import java.util.Optional;
 
 public class GlobalListener extends GameListener {
@@ -36,6 +37,7 @@ public class GlobalListener extends GameListener {
     public void onJoin(PlayerJoinEvent ev) {
         Player player = ev.getPlayer();
         Optional<GamePlayer> optionalGamePlayer = this.gameManager.getPlayer(player);
+        Plugin plugin = Plugin.getInstance();
 
         Plugin.updateTab(player);
 
@@ -67,7 +69,8 @@ public class GlobalListener extends GameListener {
             this.gameManager.processPlayer(player);
         }
 
-        Plugin.getInstance().getScoreboardManager().createBoard(player);
+        plugin.getScoreboardManager().createBoard(player);
+        plugin.getEloDisplayManager().refreshAll();
     }
 
     @EventHandler
@@ -77,6 +80,7 @@ public class GlobalListener extends GameListener {
         plugin.getScoreboardManager().deleteBoard(player);
         plugin.getActionBarManager().clearPlayer(player);
         plugin.getChatManager().removePlayer(player);
+        plugin.getEloManager().unloadPlayer(player.getUniqueId());
 
         if (this.gameManager.getCurrentState() != GameState.PLAYING) {
             this.gameManager.getPlayer(player).ifPresent(gp -> {
@@ -140,7 +144,7 @@ public class GlobalListener extends GameListener {
     }
 
     /** Résout le joueur à l'origine d'un dégât (coup direct ou projectile tiré par un joueur). */
-    public static @javax.annotation.Nullable Player resolveAttackerPlayer(Entity damager) {
+    public static @Nullable Player resolveAttackerPlayer(Entity damager) {
         if (damager instanceof Player) return (Player) damager;
         if (damager instanceof Projectile) {
             ProjectileSource shooter = ((Projectile) damager).getShooter();
@@ -219,6 +223,12 @@ public class GlobalListener extends GameListener {
         if (!isPlaying() || !this.gameManager.getGameClass().canRegen()) {
             ev.setCancelled(true);
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onAsyncPreLogin(AsyncPlayerPreLoginEvent ev) {
+        if (ev.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) return;
+        Plugin.getInstance().getEloManager().preloadPlayer(ev.getUniqueId(), ev.getName());
     }
 
 

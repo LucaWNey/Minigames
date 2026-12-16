@@ -82,7 +82,7 @@ public class ScoreboardManager {
         if (gm.getGameClass() != null && gm.getPlayer(player).isPresent()) {
             lines = gm.getGameClass().getScoreboardLines(gm.getPlayer(player).get());
         } else {
-            lines = getLobbyLines();
+            lines = getLobbyLines(player);
         }
 
         String[] formatted = formatLines(lines);
@@ -95,11 +95,16 @@ public class ScoreboardManager {
         }
     }
 
-    private List<String> getLobbyLines() {
+    private List<String> getLobbyLines(Player player) {
+        String rank = plugin.getEloManager()
+                .getGlobalRankDisplay(player.getUniqueId())
+                .formatShort();
+
         return Arrays.asList(
                 "",
                 "§fJeu : §eLobby",
                 "§fJoueurs : §a" + Bukkit.getOnlinePlayers().size(),
+                "§fRang : " + rank,
                 "",
                 "§7§oMap by §c§l§oNeyuux_"
         );

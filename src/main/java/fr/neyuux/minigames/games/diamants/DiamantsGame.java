@@ -2,7 +2,10 @@ package fr.neyuux.minigames.games.diamants;
 
 import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.GamePlayer;
+import fr.neyuux.minigames.Games;
 import fr.neyuux.minigames.Plugin;
+import fr.neyuux.minigames.elo.EloDelta;
+import fr.neyuux.minigames.elo.MatchRecord;
 import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.games.diamants.rooms.DRoomManager;
 import fr.neyuux.minigames.games.diamants.traps.DTrapManager;
@@ -43,6 +46,8 @@ public class DiamantsGame {
     private int treasureCount = 0;
     private boolean podiumRevealed = false;
     private final List<List<DPlayer>> finalRanking = new ArrayList<>();
+    private long matchStartedAtMs = 0L;
+    private Map<UUID, EloDelta> lastMatchDeltas = Collections.emptyMap();
     private final List<BukkitTask> endGameTasks = new ArrayList<>();
     private WaitTask endGameWaitTask;
 
@@ -76,6 +81,8 @@ public class DiamantsGame {
 
         roomManager.getEntranceRoom().getSpawn().getWorld().setTime(18000L);
         this.podiumRevealed = false;
+        this.matchStartedAtMs = System.currentTimeMillis();
+        this.lastMatchDeltas = Collections.emptyMap();
         startNextExpedition();
     }
 
@@ -233,6 +240,33 @@ public class DiamantsGame {
         }
         this.finalRanking.addAll(grouped.values());
 
+        // Conversion du classement DPlayer -> UUID + stats individuelles pour l'historique
+        List<List<UUID>> uuidRanking = new ArrayList<>();
+
+        for (List<DPlayer> group : this.finalRanking) {
+            List<UUID> uuidGroup = new ArrayList<>(group.size());
+            for (DPlayer dp : group) {
+                uuidGroup.add(dp.getPlayerUuid());
+            }
+            uuidRanking.add(uuidGroup);
+        }
+
+        MatchRecord.Builder recordBuilder = MatchRecord.builder(Games.DIAMANTS, uuidRanking)
+                .ranked(true)
+                .startedAt(this.matchStartedAtMs)
+                .endedAt(System.currentTimeMillis())
+                .meta("expeditions_played", this.currentExpeditionNumber)
+                .meta("expeditions_configured", Diamants.CONFIG.getExpeditionsCount())
+                .meta("treasures_claimed", this.treasureCount);
+
+        for (List<DPlayer> group : this.finalRanking) {
+            for (DPlayer dp : group) {
+                recordBuilder.playerStat(dp.getPlayerUuid(), "chest_diamonds", dp.getChestDiamonds());
+            }
+        }
+
+        this.lastMatchDeltas = this.diamants.recordMatch(recordBuilder.build());
+
         Location podiumSpawn = roomManager.getPodiumSpawn();
         Title endTitle = Title.builder()
                 .title("§6§lFIN DE LA PARTIE")
@@ -355,9 +389,44 @@ public class DiamantsGame {
             List<DPlayer> group = finalRanking.get(i);
             String prefix = (i < rankColors.length) ? rankColors[i] : "§8#" + (i + 1);
             int score = group.get(0).getChestDiamonds();
-            Bukkit.broadcastMessage(" " + prefix + " " + formatGroupNames(group) + " §8» §b" + score + " diamants");
+
+            if (group.size() == 1) {
+                DPlayer solo = group.get(0);
+                EloDelta delta = lastMatchDeltas.get(solo.getPlayerUuid());
+                String eloSuffix = (delta != null)
+                        ? " §8| " + delta.getRankAfter().formatShort() + " " + delta.formatDelta()
+                        : "";
+                Bukkit.broadcastMessage(" " + prefix + " " + formatGroupNames(group) + " §8» §b" + score + " diamants" + eloSuffix);
+            } else {
+                Bukkit.broadcastMessage(" " + prefix + " " + formatGroupNames(group) + " §8» §b" + score + " diamants");
+                if (!lastMatchDeltas.isEmpty()) {
+                    for (DPlayer dp : group) {
+                        EloDelta delta = lastMatchDeltas.get(dp.getPlayerUuid());
+                        if (delta != null) {
+                            String col = dp.getTeamColor() != null ? dp.getTeamColor() : "§f";
+                            Bukkit.broadcastMessage("   §8• " + col + dp.getName() + " §8: "
+                                    + delta.getRankAfter().formatShort() + " " + delta.formatDelta());
+                        }
+                    }
+                }
+            }
         }
         Bukkit.broadcastMessage("§8§m----------------------------------------");
+
+        // Récapitulatif personnel détaillé pour chaque participant
+        for (DPlayer dp : playersByUuid.values()) {
+            EloDelta delta = lastMatchDeltas.get(dp.getPlayerUuid());
+            if (delta == null) continue;
+
+            dp.sendMessage(Plugin.getPrefix() + "§fTon Elo §aDiamants §8: "
+                    + delta.getRankAfter().formatFull() + " §8(" + delta.formatDelta() + "§8)");
+
+            if (delta.isPromoted()) {
+                dp.sendMessage(Plugin.getPrefix() + "§a§l▲ PROMOTION ! §fTu passes " + delta.getRankAfter().formatShort() + " §f!");
+            } else if (delta.isDemoted()) {
+                dp.sendMessage(Plugin.getPrefix() + "§c§l▼ RÉTROGRADATION §8: §fTu passes " + delta.getRankAfter().formatShort() + "§f.");
+            }
+        }
     }
 
     private void teleportGroupToStep(List<DPlayer> group, Location stepLoc) {

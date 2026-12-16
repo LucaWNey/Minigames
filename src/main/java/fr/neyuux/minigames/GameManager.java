@@ -45,6 +45,8 @@ public class GameManager {
     private final TeamManager teamManager = new TeamManager(this);
 
     public void closeGame() {
+        Plugin plugin = Plugin.getInstance();
+
         if (this.gameClass == null) {
             Bukkit.broadcastMessage(Plugin.getPrefix() + "§cImpossible de fermer un jeu en étant au lobby !");
             return;
@@ -56,7 +58,7 @@ public class GameManager {
 
         this.activeListeners.forEach(GameListener::unregister);
         this.activeListeners.clear();
-        Plugin.getInstance().getChatManager().clearTeamChats();
+        plugin.getChatManager().clearTeamChats();
 
         this.teamManager.clearTeams();
         this.playersByUuid.clear();
@@ -69,7 +71,8 @@ public class GameManager {
         Bukkit.getOnlinePlayers().forEach(player -> {
             this.processPlayer(player);
             Plugin.updateTab(player);
-            Plugin.getInstance().getScoreboardManager().updateBoard(player);
+            plugin.getScoreboardManager().updateBoard(player);
+            plugin.getEloDisplayManager().refreshAll();
         });
     }
 
@@ -80,6 +83,8 @@ public class GameManager {
         }
 
         try {
+            Plugin plugin = Plugin.getInstance();
+
             this.gameClass = game.getClazz().newInstance();
             this.currentGame = gameClass.getGameEnum();
             this.currentState = GameState.WAITING;
@@ -90,7 +95,8 @@ public class GameManager {
                 this.activeListeners.addAll(listeners);
                 this.activeListeners.forEach(GameListener::register);
             }
-            Plugin.getInstance().getChatManager().clearTeamChats();
+
+            plugin.getChatManager().clearTeamChats();
 
             this.gameClass.onEnable();
 
@@ -99,7 +105,8 @@ public class GameManager {
                 this.playersByUuid.put(gamePlayer.getPlayerUuid(), gamePlayer);
                 this.processPlayer(gamePlayer);
                 Plugin.updateTab(player);
-                Plugin.getInstance().getScoreboardManager().updateBoard(player);
+                plugin.getScoreboardManager().updateBoard(player);
+                plugin.getEloDisplayManager().refreshAll();
             });
 
         } catch (InstantiationException | IllegalAccessException e) {
@@ -126,6 +133,7 @@ public class GameManager {
                     }
                 }
                 setCurrentState(GameState.PLAYING);
+                Plugin.getInstance().getEloDisplayManager().hideAll();
                 for (GamePlayer gp : getPlayingPlayers()) {
                     Player p = gp.getPlayer();
                     if (p != null) {
@@ -166,9 +174,11 @@ public class GameManager {
     }
 
     public void stopGame() {
+        Plugin plugin = Plugin.getInstance();
+
         if (this.gameClass == null) return;
         this.cancelStart();
-        Plugin.getInstance().getActionBarManager().clearAll();
+        plugin.getActionBarManager().clearAll();
         this.gameClass.stop();
         this.teamManager.clearTeams();
         GameTeamColor.resetNext();
@@ -186,7 +196,8 @@ public class GameManager {
             }
             Player p = gp.getPlayer();
             if (p != null) {
-                Plugin.getInstance().getScoreboardManager().updateBoard(p);
+                plugin.getScoreboardManager().updateBoard(p);
+                plugin.getEloDisplayManager().refreshAll();
             }
         }
     }

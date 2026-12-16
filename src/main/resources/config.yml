@@ -1,0 +1,51 @@
+database:
+  host: "127.0.0.1"
+  port: 3306
+  name: "minigames"
+  username: "root"
+  password: "ma1906man"
+  use-ssl: false
+  pool:
+    maximum-pool-size: 8
+    minimum-idle: 2
+    connection-timeout-ms: 5000
+    max-lifetime-ms: 1800000
+
+elo:
+  start-rank-points: 0
+  start-hidden-mmr: 1100.0
+  lp-per-division: 100
+  divisions-per-tier: 4
+  prodigy-threshold: 2800
+  high-rank-min-prodigy-pts: 100
+  the-one-slots: 1
+  paragon-max-slots: 5
+
+  elo-scale: 400.0
+  placement-games: 10
+  k-placement: 48.0
+  k-standard: 32.0
+  k-high-mmr: 24.0
+  high-mmr-threshold: 1900.0
+  min-hidden-mmr: 100.0
+
+  mmr-ref-base: 600.0
+  mmr-ref-per-lp: 0.5
+  lp-base-gain: 70.0
+  lp-base-loss: 70.0
+  mmr-diff-factor: 0.0016
+  mmr-diff-clamp: 700.0
+  min-win-lp: 1
+  max-win-lp: 120
+  min-loss-lp: 1
+  max-loss-lp: 75
+
+  default-reference-players: 6
+  player-count-factor: 0.4
+  player-count-max-delta: 0.20
+
+  games:
+    DIAMANTS:
+      lp-base-gain: 100.0
+      lp-base-loss: 100.0
+      reference-players: 5

@@ -1,11 +1,11 @@
 package fr.neyuux.minigames;
 
 import fr.minuskube.inv.SmartInventory;
+import fr.neyuux.minigames.elo.EloDelta;
+import fr.neyuux.minigames.elo.MatchRecord;
 import org.bukkit.entity.Player;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 public abstract class GameClass {
 
@@ -61,9 +61,16 @@ public abstract class GameClass {
         return Arrays.asList(
                 "",
                 "§fJeu : " + this.getGameEnum().getPrefix(),
+                "§fRang : " + Plugin.getInstance().getEloManager()
+                        .getGlobalRankDisplay(gamePlayer.getPlayerUuid())
+                        .formatShort(),
                 "§fÉtat : §e" + this.gameManager.getCurrentState().name(),
                 "§fJoueurs : §a" + this.gameManager.getPlayingPlayers().size(),
                 ""
         );
+    }
+
+    public Map<UUID, EloDelta> recordMatch(MatchRecord record) {
+        return Plugin.getInstance().getEloManager().recordMatch(record);
     }
 }

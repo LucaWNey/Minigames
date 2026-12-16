@@ -1,0 +1,458 @@
+package fr.neyuux.minigames.elo;
+
+import fr.neyuux.minigames.Games;
+import fr.neyuux.minigames.Plugin;
+import fr.neyuux.minigames.database.DatabaseManager;
+import fr.neyuux.minigames.database.repositories.MatchRepository;
+import fr.neyuux.minigames.database.repositories.PlayerRepository;
+import fr.neyuux.minigames.database.repositories.RatingRepository;
+import lombok.Getter;
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Player;
+
+import java.sql.SQLException;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+public class EloManager {
+
+    private final Plugin plugin;
+    private final DatabaseManager db;
+    @Getter
+    private final EloConfig config;
+    @Getter
+    private final EloCalculator calculator;
+
+    private final PlayerRepository playerRepository;
+    private final RatingRepository ratingRepository;
+    private final MatchRepository matchRepository;
+
+    private final Map<UUID, PlayerEloProfile> profileCache = new ConcurrentHashMap<>();
+    private final Map<String, Map<UUID, RankTier>> dynamicTierCache = new ConcurrentHashMap<>();
+
+    public EloManager(Plugin plugin, DatabaseManager db, EloConfig config) {
+        this.plugin = plugin;
+        this.db = db;
+        this.config = config;
+        this.calculator = new EloCalculator(config);
+
+        this.playerRepository = new PlayerRepository(db);
+        this.ratingRepository = new RatingRepository(db);
+        this.matchRepository = new MatchRepository(db);
+    }
+
+    /**
+     * Charge le cache initial des rangs dynamiques (The One / Paragon) en asynchrone.
+     */
+    public void init() {
+        if (!db.isConnected()) return;
+
+        db.runAsync(() -> {
+            refreshDynamicTiersSync(EloConfig.GLOBAL_GAME_ID);
+            for (Games game : Games.values()) {
+                if (game != Games.NONE) {
+                    refreshDynamicTiersSync(game.name());
+                }
+            }
+        });
+        this.scheduleDisplayRefresh();
+    }
+
+    /**
+     * Appelé depuis AsyncPlayerPreLoginEvent (déjà hors thread principal).
+     */
+    public void preloadPlayer(UUID uuid, String name) {
+        PlayerEloProfile profile = new PlayerEloProfile(uuid, name);
+
+        if (db.isConnected()) {
+            try {
+                playerRepository.upsertPlayer(uuid, name);
+                Map<String, RatingRepository.RatingRow> rows = ratingRepository.findAllByPlayer(uuid);
+                for (RatingRepository.RatingRow row : rows.values()) {
+                    profile.putRating(EloRating.fromRow(row));
+                }
+            } catch (SQLException e) {
+                getLogger().log(Level.WARNING, "[Elo] Impossible de charger le profil de " + name + " (" + uuid + ")", e);
+            }
+        }
+
+        profileCache.put(uuid, profile);
+    }
+
+    /**
+     * Préchargement asynchrone pour un joueur déjà en ligne (ex: après un /reload).
+     */
+    public void preloadOnlinePlayerAsync(Player player) {
+        UUID uuid = player.getUniqueId();
+        String name = player.getName();
+        if (!db.isConnected()) {
+            profileCache.putIfAbsent(uuid, new PlayerEloProfile(uuid, name));
+            return;
+        }
+        db.runAsync(() -> preloadPlayer(uuid, name));
+    }
+
+    public void unloadPlayer(UUID uuid) {
+        profileCache.remove(uuid);
+    }
+
+    /**
+     * Lecture synchrone instantanée depuis le cache mémoire (jamais de SQL).
+     */
+    public PlayerEloProfile getProfile(UUID uuid) {
+        return profileCache.computeIfAbsent(uuid, id -> {
+            OfflinePlayer op = Bukkit.getOfflinePlayer(id);
+            String name = (op != null && op.getName() != null) ? op.getName() : "Inconnu";
+            return new PlayerEloProfile(id, name);
+        });
+    }
+
+    public EloRating getRating(UUID uuid, String gameId) {
+        return getProfile(uuid).getOrCreateRating(gameId, config);
+    }
+
+    public EloRating getRating(UUID uuid, Games game) {
+        return getRating(uuid, game.name());
+    }
+
+    public EloRating getGlobalRating(UUID uuid) {
+        return getProfile(uuid).getGlobalRating(config);
+    }
+
+    public RankDisplay resolveRank(UUID uuid, String gameId, int rankPoints) {
+        Map<UUID, RankTier> overrides = dynamicTierCache.get(gameId);
+        RankTier override = (overrides != null) ? overrides.get(uuid) : null;
+        return RankDisplay.resolve(rankPoints, config, override);
+    }
+
+    public RankDisplay getRankDisplay(UUID uuid, String gameId) {
+        EloRating rating = getRating(uuid, gameId);
+        return resolveRank(uuid, gameId, rating.getRankPoints());
+    }
+
+    public RankDisplay getGlobalRankDisplay(UUID uuid) {
+        return getRankDisplay(uuid, EloConfig.GLOBAL_GAME_ID);
+    }
+
+    /**
+     * Enregistre le résultat d'une partie :
+     * - Calcule les deltas immédiatement en mémoire (0 ms de blocage sur le main thread).
+     * - Persiste les ratings + l'historique du match en asynchrone dans MySQL.
+     */
+    public Map<UUID, EloDelta> recordMatch(MatchRecord record) {
+        if (record == null || record.getGame() == Games.NONE || record.getTotalPlayers() == 0) {
+            return Collections.emptyMap();
+        }
+
+        String gameId = record.getGame().name();
+        Map<UUID, EloRating> currentRatings = new LinkedHashMap<>();
+        Map<UUID, String> playerNames = new LinkedHashMap<>();
+
+        for (List<UUID> group : record.getRanking()) {
+            if (group == null) continue;
+            for (UUID uuid : group) {
+                if (uuid == null || currentRatings.containsKey(uuid)) continue;
+                PlayerEloProfile profile = getProfile(uuid);
+                currentRatings.put(uuid, profile.getOrCreateRating(gameId, config).copy());
+                playerNames.put(uuid, profile.getLastName());
+            }
+        }
+
+        Map<UUID, EloDelta> deltas = new LinkedHashMap<>();
+        List<RatingRepository.RatingRow> ratingsToSave = new ArrayList<>();
+        List<MatchRepository.MatchPlayerInsert> matchPlayersToSave = new ArrayList<>();
+
+        boolean applyElo = record.isRanked() && currentRatings.size() >= 2;
+
+        if (applyElo) {
+            Map<UUID, EloCalculator.CalculationResult> calcResults = calculator.calculate(
+                    gameId,
+                    record.getRanking(),
+                    currentRatings,
+                    record.getTeamIds(),
+                    record.isTeamBased()
+            );
+
+            for (EloCalculator.CalculationResult res : calcResults.values()) {
+                UUID uuid = res.getPlayerUuid();
+                PlayerEloProfile profile = getProfile(uuid);
+
+                RankDisplay rankBefore = resolveRank(uuid, gameId, res.getBefore().getRankPoints());
+
+                // Mise à jour du cache mémoire (mini-jeu + GLOBAL)
+                profile.putRating(res.getAfter());
+                EloRating updatedGlobal = profile.recalculateGlobal(config);
+
+                RankDisplay rankAfter = resolveRank(uuid, gameId, res.getAfter().getRankPoints());
+
+                deltas.put(uuid, new EloDelta(
+                        uuid,
+                        res.getPlacement(),
+                        res.getBefore().getRankPoints(),
+                        res.getAfter().getRankPoints(),
+                        res.getPointsDelta(),
+                        res.getBefore().getHiddenMmr(),
+                        res.getAfter().getHiddenMmr(),
+                        rankBefore,
+                        rankAfter
+                ));
+
+                ratingsToSave.add(res.getAfter().toRow());
+                ratingsToSave.add(updatedGlobal.toRow());
+
+                matchPlayersToSave.add(new MatchRepository.MatchPlayerInsert(
+                        uuid,
+                        res.getPlacement(),
+                        record.getTeamId(uuid),
+                        res.getBefore().getRankPoints(),
+                        res.getAfter().getRankPoints(),
+                        res.getPointsDelta(),
+                        res.getBefore().getHiddenMmr(),
+                        res.getAfter().getHiddenMmr(),
+                        record.getPlayerStatsJson(uuid)
+                ));
+            }
+
+            this.scheduleDisplayRefresh();
+
+        } else {
+            // Partie non classée ou solo : on enregistre uniquement l'historique sans toucher à l'Elo
+            int place = 1;
+            for (List<UUID> group : record.getRanking()) {
+                if (group == null || group.isEmpty()) continue;
+                for (UUID uuid : group) {
+                    EloRating current = currentRatings.get(uuid);
+                    if (current == null) continue;
+                    matchPlayersToSave.add(new MatchRepository.MatchPlayerInsert(
+                            uuid,
+                            place,
+                            record.getTeamId(uuid),
+                            current.getRankPoints(),
+                            current.getRankPoints(),
+                            0,
+                            current.getHiddenMmr(),
+                            current.getHiddenMmr(),
+                            record.getPlayerStatsJson(uuid)
+                    ));
+                }
+                place += group.size();
+            }
+        }
+
+        MatchRepository.MatchInsert matchInsert = new MatchRepository.MatchInsert(
+                gameId,
+                applyElo,
+                currentRatings.size(),
+                record.getDurationSeconds(),
+                record.getStartedAtMs(),
+                record.getEndedAtMs(),
+                record.getMetadataJson()
+        );
+
+        if (db.isConnected()) {
+            db.runAsync(() -> {
+                try {
+                    for (Map.Entry<UUID, String> entry : playerNames.entrySet()) {
+                        playerRepository.upsertPlayer(entry.getKey(), entry.getValue());
+                    }
+                    if (!ratingsToSave.isEmpty()) {
+                        ratingRepository.upsertBatch(ratingsToSave);
+                    }
+                    matchRepository.insertMatch(matchInsert, matchPlayersToSave);
+
+                    if (applyElo) {
+                        refreshDynamicTiersSync(gameId);
+                        refreshDynamicTiersSync(EloConfig.GLOBAL_GAME_ID);
+                    }
+                } catch (SQLException e) {
+                    getLogger().log(Level.SEVERE, "[Elo] Erreur lors de la sauvegarde du match " + gameId, e);
+                }
+            });
+        }
+
+        return deltas;
+    }
+
+    /**
+     * Recherche un profil par pseudo (cache si en ligne, sinon requête MySQL asynchrone).
+     */
+    public CompletableFuture<Optional<PlayerEloProfile>> fetchProfileByNameAsync(String name) {
+        Player online = Bukkit.getPlayerExact(name);
+        if (online != null && profileCache.containsKey(online.getUniqueId())) {
+            return CompletableFuture.completedFuture(Optional.of(profileCache.get(online.getUniqueId())));
+        }
+
+        if (!db.isConnected()) {
+            return CompletableFuture.completedFuture(Optional.empty());
+        }
+
+        return db.supplyAsync(() -> {
+            try {
+                Optional<PlayerRepository.PlayerIdentity> optIdentity = playerRepository.findByName(name);
+                if (!optIdentity.isPresent()) {
+                    return Optional.empty();
+                }
+                PlayerRepository.PlayerIdentity identity = optIdentity.get();
+                PlayerEloProfile profile = new PlayerEloProfile(identity.getUuid(), identity.getLastName());
+                Map<String, RatingRepository.RatingRow> rows = ratingRepository.findAllByPlayer(identity.getUuid());
+                for (RatingRepository.RatingRow row : rows.values()) {
+                    profile.putRating(EloRating.fromRow(row));
+                }
+                return Optional.of(profile);
+            } catch (SQLException e) {
+                getLogger().log(Level.WARNING, "[Elo] Erreur lors de la recherche du joueur " + name, e);
+                return Optional.empty();
+            }
+        });
+    }
+
+    /**
+     * Récupère le classement top pour un jeu donné (ou GLOBAL) en asynchrone.
+     */
+    public CompletableFuture<List<LeaderboardEntry>> fetchTopAsync(String gameId, int limit, int offset) {
+        if (!db.isConnected()) {
+            return CompletableFuture.completedFuture(Collections.emptyList());
+        }
+
+        return db.supplyAsync(() -> {
+            try {
+                List<RatingRepository.LeaderboardRow> rows = ratingRepository.findTop(gameId, limit, offset);
+                List<LeaderboardEntry> entries = new ArrayList<>(rows.size());
+                for (RatingRepository.LeaderboardRow row : rows) {
+                    RankDisplay display = resolveRank(row.getPlayerUuid(), gameId, row.getRankPoints());
+                    entries.add(new LeaderboardEntry(
+                            row.getPosition(),
+                            row.getPlayerUuid(),
+                            row.getLastName(),
+                            row.getRankPoints(),
+                            row.getPeakPoints(),
+                            row.getHiddenMmr(),
+                            row.getGamesPlayed(),
+                            row.getWins(),
+                            row.getPodiums(),
+                            display
+                    ));
+                }
+                return entries;
+            } catch (SQLException e) {
+                getLogger().log(Level.WARNING, "[Elo] Erreur lors de la récupération du top " + gameId, e);
+                return Collections.emptyList();
+            }
+        });
+    }
+
+    /**
+     * Modifie l'Elo (rankPoints) d'un joueur pour un mini-jeu.
+     * Si syncMmr == true, ajuste automatiquement le MMR caché au MMR de référence de ce rang.
+     */
+    public CompletableFuture<Optional<EloRating>> setPlayerEloAsync(String targetName, Games game, int newPoints, boolean syncMmr) {
+        if (game == Games.NONE) {
+            return CompletableFuture.completedFuture(Optional.empty());
+        }
+        int safePoints = Math.max(0, newPoints);
+
+        return fetchProfileByNameAsync(targetName).thenCompose(optProfile -> {
+            if (!optProfile.isPresent()) {
+                return CompletableFuture.completedFuture(Optional.empty());
+            }
+
+            PlayerEloProfile profile = optProfile.get();
+            EloRating rating = profile.getOrCreateRating(game, config);
+            rating.setRankPoints(safePoints);
+            rating.setPeakPoints(Math.max(rating.getPeakPoints(), safePoints));
+
+            if (syncMmr) {
+                double refMmr = Math.max(config.getMinHiddenMmr(), calculator.computeReferenceMmr(safePoints));
+                rating.setHiddenMmr(refMmr);
+            }
+
+            EloRating updatedGlobal = profile.recalculateGlobal(config);
+            if (profileCache.containsKey(profile.getPlayerUuid())) {
+                profileCache.put(profile.getPlayerUuid(), profile);
+            }
+
+            EloRating snapshot = rating.copy();
+            if (!db.isConnected()) {
+                return CompletableFuture.completedFuture(Optional.of(snapshot));
+            }
+
+            return db.supplyAsync(() -> {
+                try {
+                    ratingRepository.upsertBatch(Arrays.asList(snapshot.toRow(), updatedGlobal.toRow()));
+                    refreshDynamicTiersSync(game.name());
+                    refreshDynamicTiersSync(EloConfig.GLOBAL_GAME_ID);
+                    this.scheduleDisplayRefresh();
+                } catch (SQLException e) {
+                    getLogger().log(Level.SEVERE, "[Elo] Erreur lors de la modification d'Elo pour " + targetName, e);
+                }
+                return Optional.of(snapshot);
+            });
+        });
+    }
+
+    /**
+     * Modifie directement le MMR caché d'un joueur pour un mini-jeu.
+     */
+    public CompletableFuture<Optional<EloRating>> setPlayerMmrAsync(String targetName, Games game, double newMmr) {
+        if (game == Games.NONE) {
+            return CompletableFuture.completedFuture(Optional.empty());
+        }
+        double safeMmr = Math.max(config.getMinHiddenMmr(), newMmr);
+
+        return fetchProfileByNameAsync(targetName).thenCompose(optProfile -> {
+            if (!optProfile.isPresent()) {
+                return CompletableFuture.completedFuture(Optional.empty());
+            }
+
+            PlayerEloProfile profile = optProfile.get();
+            EloRating rating = profile.getOrCreateRating(game, config);
+            rating.setHiddenMmr(safeMmr);
+
+            EloRating updatedGlobal = profile.recalculateGlobal(config);
+            if (profileCache.containsKey(profile.getPlayerUuid())) {
+                profileCache.put(profile.getPlayerUuid(), profile);
+            }
+
+            EloRating snapshot = rating.copy();
+            if (!db.isConnected()) {
+                return CompletableFuture.completedFuture(Optional.of(snapshot));
+            }
+
+            return db.supplyAsync(() -> {
+                try {
+                    ratingRepository.upsertBatch(Arrays.asList(snapshot.toRow(), updatedGlobal.toRow()));
+                } catch (SQLException e) {
+                    getLogger().log(Level.SEVERE, "[Elo] Erreur lors de la modification de MMR pour " + targetName, e);
+                }
+                return Optional.of(snapshot);
+            });
+        });
+    }
+
+    private void refreshDynamicTiersSync(String gameId) {
+        try {
+            List<RatingRepository.HighRankCandidate> candidates =
+                    ratingRepository.findHighRankCandidates(gameId, config.getHighRankMinPoints());
+            Map<UUID, RankTier> resolved = calculator.resolveDynamicTiers(candidates);
+            dynamicTierCache.put(gameId, resolved);
+        } catch (SQLException e) {
+            getLogger().log(Level.WARNING, "[Elo] Impossible de rafraîchir les rangs Paragon/The One pour " + gameId, e);
+        }
+    }
+
+    private void scheduleDisplayRefresh() {
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (plugin.getEloDisplayManager() != null) {
+                plugin.getEloDisplayManager().refreshAll();
+            }
+        });
+    }
+
+    private Logger getLogger() {
+        return plugin.getLogger();
+    }
+}
