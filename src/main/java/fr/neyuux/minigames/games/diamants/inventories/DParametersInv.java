@@ -61,7 +61,7 @@ public class DParametersInv implements InventoryProvider {
                 )
                 .build(), ev -> {
             int current = config.getChoiceTimeSeconds();
-            if (ev.isLeftClick() && current < 60) config.setChoiceTimeSeconds(current + 5);
+            if (ev.isLeftClick() && current < 180) config.setChoiceTimeSeconds(current + 5);
             else if (ev.isRightClick() && current > 5) config.setChoiceTimeSeconds(current - 5);
         }));
 

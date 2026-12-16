@@ -3,7 +3,9 @@ package fr.neyuux.minigames.games.diamants.traps;
 import fr.neyuux.minigames.games.diamants.DPlayer;
 import fr.neyuux.minigames.games.diamants.Expedition;
 import fr.neyuux.minigames.games.diamants.rooms.DRoom;
+import org.bukkit.entity.Entity;
 
+import javax.annotation.Nullable;
 import java.util.List;
 
 public interface DFatalTrap {
@@ -12,4 +14,7 @@ public interface DFatalTrap {
 
     void cleanup();
 
+    default String getDeathMessage(DPlayer victim, @Nullable Entity killer) {
+        return victim.getTeamColor() + victim.getName() + " §ca succombé à la calamité !";
+    }
 }

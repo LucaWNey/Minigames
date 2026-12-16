@@ -12,6 +12,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.entity.Enderman;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -22,9 +23,10 @@ import java.util.*;
 
 public class DBackroomsTrap extends DAbstractFatalTrap {
 
-    private static final long ATTACK_INTERVAL_TICKS = 60L;
-    private static final long REVEAL_DELAY_TICKS = 16L;
-    private static final long HIT_DELAY_TICKS = 8L;
+    private static final long START_DELAY_TICKS = 130L;
+    private static final long ATTACK_INTERVAL_TICKS = 100L;
+    private static final long REVEAL_DELAY_TICKS = 20L;
+    private static final long HIT_DELAY_TICKS = 12L;
     private static final double ATTACK_DAMAGE = 10.0;
 
     private Enderman stalker;
@@ -42,7 +44,7 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
                     player.removePotionEffect(PotionEffectType.NIGHT_VISION);
                     this.removedNightVision.add(player.getUniqueId());
                 }
-                player.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, Integer.MAX_VALUE, 1, false, false));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, Integer.MAX_VALUE, 1, false, false), true);
                 trackEffect(player, PotionEffectType.BLINDNESS);
             }
         }
@@ -50,6 +52,8 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
         center.getWorld().playSound(center, Sound.AMBIENCE_CAVE, 1.5f, 0.7f);
 
         if (!fatal) return;
+
+        replaceLaddersWithIronBars(room);
 
         Location hideSpot = LocationUtils.randomOffset(center, 6.0, 9.0, 0.2);
         this.stalker = MobBuilder.of(Enderman.class)
@@ -70,6 +74,22 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
                 hideFromAll();
             }
         }.runTaskLater(Plugin.getInstance(), 1L));
+
+        trackTask(new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (stalker == null || stalker.isDead() || victims.isEmpty()) {
+                    cancel();
+                    return;
+                }
+                performAttackCycle(center, victims);
+            }
+        }.runTaskTimer(Plugin.getInstance(), START_DELAY_TICKS, ATTACK_INTERVAL_TICKS));
+    }
+
+    @Override
+    public String getDeathMessage(DPlayer victim, Entity killer) {
+        return victim.getTeamColor() + victim.getName() + " §ca été attrapé par §8§lL'Entité §c!";
     }
 
     private void performAttackCycle(Location roomCenter, List<DPlayer> victims) {

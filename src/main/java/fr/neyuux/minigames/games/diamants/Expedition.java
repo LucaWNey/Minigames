@@ -8,16 +8,21 @@ import fr.neyuux.minigames.games.diamants.cards.DiamondsCard;
 import fr.neyuux.minigames.games.diamants.cards.TreasureCard;
 import fr.neyuux.minigames.games.diamants.rooms.DChestManager;
 import fr.neyuux.minigames.games.diamants.rooms.DRoom;
+import fr.neyuux.minigames.games.diamants.traps.DFatalTrap;
+import fr.neyuux.minigames.items.CustomItemStack;
 import fr.neyuux.minigames.tasks.WaitTask;
 import fr.neyuux.minigames.utils.Title;
 import lombok.Getter;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
+import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -71,9 +76,8 @@ public class Expedition {
         this.currentRoom = game.getRoomManager().getEntranceRoom();
 
         showAllPlayers();
-        teleportEveryoneToRoom(this.currentRoom, false);
+        teleportEveryoneToRoom(this.currentRoom, false, false);
 
-        broadcast("§6§l=== EXPÉDITION #" + expeditionNumber + " ===");
         broadcast("§7" + players.size() + " explorateur" + (players.size() > 1 ? "s" : "") + " entrent dans le temple...");
 
         this.currentTask = new WaitTask(4, this::drawAndEnterNextRoom)
@@ -92,6 +96,7 @@ public class Expedition {
         ActionBarManager abm = Plugin.getInstance().getActionBarManager();
         this.chestManager.clear();
         game.getTrapManager().cleanupCurrentTrap();
+        clearReadyItems();
         abm.removeGlobal(TIMER_BAR_KEY);
         Bukkit.getOnlinePlayers().forEach(p -> abm.removePlayer(p, CHOICE_BAR_KEY));
         showAllPlayers();
@@ -123,12 +128,12 @@ public class Expedition {
 
         boolean isFatalDanger = false;
         if (drawnCard instanceof DangerCard) {
-            DangerCard.DangerCardType dangerType = ((DangerCard) drawnCard).getType();
-            isFatalDanger = dangersThisExpedition.stream().anyMatch(d -> d.getType() == dangerType);
+            DangerCard.DangerCardType dangerType = ((DangerCard) drawnCard).getCardType();
+            isFatalDanger = dangersThisExpedition.stream().anyMatch(d -> d.getCardType() == dangerType);
         }
 
         this.currentRoom = game.getRoomManager().getRoomForCard(drawnCard, isFatalDanger);
-        teleportEveryoneToRoom(this.currentRoom, true);
+        teleportEveryoneToRoom(this.currentRoom, true, isFatalDanger);
         updateAllScoreboards();
 
         if (isFatalDanger) {
@@ -145,27 +150,15 @@ public class Expedition {
         applySafeCardEffect(drawnCard);
         updateAllScoreboards();
 
-        boolean hasChestToLoot = this.chestManager.hasPendingDiamonds();
-        int discoverySeconds = hasChestToLoot ? 6 : 3;
-
-        WaitTask task = new WaitTask(discoverySeconds, () -> {
-            this.chestManager.collectRemaining(this.players);
-            startChoicePhase();
-        }).actionBar(TIMER_BAR_KEY, t -> hasChestToLoot
-                ? "§bOuvrez le coffre ! §7(§e" + t + "s§7)"
-                : "§7Découverte de la salle... §e" + t + "s");
-
-        if (hasChestToLoot) {
-            task.finishIf(() -> !this.chestManager.hasPendingDiamonds());
-        }
-
-        this.currentTask = task.start();
+        this.currentTask = new WaitTask(5, this::startChoicePhase)
+            .actionBar(TIMER_BAR_KEY, t -> "§7Découverte de la salle... §e" + t + "s")
+            .start();
     }
 
     private void handleFatalRoom(DangerCard danger) {
         this.phase = ExpeditionPhase.FATAL_TRAP;
-        DangerCard.DangerCardType type = danger.getType();
-        int trapDuration = Math.max(25, this.players.size() * 8);
+        DangerCard.DangerCardType type = danger.getCardType();
+        int trapDuration = Math.max(60, this.players.size() * 10);
 
         this.cardsDrawn.remove(danger);
 
@@ -173,7 +166,7 @@ public class Expedition {
             int lost = dp.getPocketDiamonds();
             dp.losePocketDiamonds();
             dp.setChoice(DPlayer.Choice.LEAVE);
-            dp.sendMessage("§c§lDouble calamité (" + type.name() + ") ! Vous êtes piégés et perdez vos §e" + lost + " diamants §cen poche !");
+            dp.sendMessage(Plugin.getPrefix() + "§c§lDouble calamité (" + type.name() + ") ! Vous êtes piégés et perdez vos §e" + lost + " diamants §c§len poche !");
         }
         updateAllScoreboards();
 
@@ -216,6 +209,9 @@ public class Expedition {
                 continue;
             }
 
+            dp.setReady(false);
+            giveReadyItem(dp);
+
             DPlayer.Choice initialChoice = DPlayer.Choice.UNDECIDED;
             if (this.currentRoom != null) {
                 if (this.currentRoom.isInTrapdoorZone(p.getLocation())) {
@@ -227,10 +223,17 @@ public class Expedition {
             dp.setChoice(initialChoice);
 
             p.playSound(p.getLocation(), Sound.NOTE_PLING, 1f, 1.2f);
-            Title.quick("§e§lFaites votre choix !", "§aTrappe : Continuer §8| §cÉchelle : Rentrer").send(p);
+            Title.builder()
+                .title("§e§lFaites votre choix !")
+                .subtitle("§aTrappe : Continuer §8| §cÉchelle : Rentrer")
+                .fadeInTime(5)
+                .showTime(20)
+                .fadeOutTime(5)
+                .build()
+                .send(p);
             String barText = (initialChoice == DPlayer.Choice.CONTINUE) ? "§a✔ Choix : §lCONTINUER"
                     : (initialChoice == DPlayer.Choice.LEAVE) ? "§c✘ Choix : §lRENTRER"
-                    : "§eZone : §fMilieu §7(Continuer par défaut)";
+                    : "§7⚓ Choix : §lAUCUN §8(Continuer par défaut)";
             abm.setPlayer(p, CHOICE_BAR_KEY, barText);
         }
 
@@ -241,17 +244,20 @@ public class Expedition {
                 .sound(3, Sound.NOTE_STICKS, 1f, 1f)
                 .sound(2, Sound.NOTE_STICKS, 1f, 1.2f)
                 .sound(1, Sound.NOTE_STICKS, 1f, 1.5f)
+                .action(5, () -> this.chestManager.collectRemaining(this.players))
                 .start();
     }
 
     private void startRevelationPhase() {
         this.phase = ExpeditionPhase.REVELATION;
         showAllPlayers();
+        this.chestManager.collectRemaining(this.players);
 
         ActionBarManager abm = Plugin.getInstance().getActionBarManager();
         for (DPlayer dp : this.players) {
             Player p = dp.getPlayer();
             if (p != null) {
+                clearReadyItems();
                 abm.removePlayer(p, CHOICE_BAR_KEY);
                 p.playSound(p.getLocation(), Sound.NOTE_PLING, 1f, 2.0f);
                 Title.quick("§6§lRévélation !", "§7Les choix sont figés !").send(p);
@@ -309,7 +315,7 @@ public class Expedition {
 
             String bonus = (shareFromPath > 0 ? " §7(dont §b+" + shareFromPath + " §7du chemin)" : "")
                     + (treasureGain > 0 ? " §6(dont +" + treasureGain + " de trésor !)" : "");
-            dp.sendMessage("§aTu remontes l'échelle avec §e" + banked + " diamants" + bonus + " §a! §7(Coffre : §a" + dp.getChestDiamonds() + "§7)");
+            dp.sendMessage(Plugin.getPrefix() + "§aTu remontes l'échelle avec §e" + banked + " diamants" + bonus + " §a! §7(Coffre : §a" + dp.getChestDiamonds() + "§7)");
 
             setTempSpectator(dp);
         }
@@ -321,6 +327,10 @@ public class Expedition {
     }
 
     public void eliminatePlayer(DPlayer dp) {
+        eliminatePlayer(dp, null);
+    }
+
+    public void eliminatePlayer(DPlayer dp, @Nullable Entity killer) {
         if (this.phase != ExpeditionPhase.FATAL_TRAP || !this.players.remove(dp)) return;
 
         Player p = dp.getPlayer();
@@ -329,7 +339,12 @@ public class Expedition {
             Title.quick("§c§lÉliminé !", "§7Tu perds ta poche...").send(p);
         }
 
-        Bukkit.broadcastMessage(Plugin.getPrefix() + dp.getTeamColor() + dp.getName() + " §ca succombé à la calamité !");
+        DFatalTrap activeTrap = game.getTrapManager().getActiveTrap();
+        String deathMsg = (activeTrap != null)
+                ? activeTrap.getDeathMessage(dp, killer)
+                : dp.getTeamColor() + dp.getName() + " §ca succombé à la calamité !";
+
+        Bukkit.broadcastMessage(Plugin.getPrefix() + deathMsg);
         setTempSpectator(dp);
 
         if (this.players.isEmpty() && this.currentTask != null) {
@@ -344,9 +359,6 @@ public class Expedition {
             p.removePotionEffect(PotionEffectType.BLINDNESS);
             p.setHealth(p.getMaxHealth());
             p.setGameMode(GameMode.SPECTATOR);
-            if (currentRoom != null && currentRoom.getSpawn() != null) {
-                p.teleport(currentRoom.getSpawn());
-            }
         }
     }
 
@@ -356,6 +368,7 @@ public class Expedition {
         if (this.phase == ExpeditionPhase.FATAL_TRAP && this.players.isEmpty() && this.currentTask != null) {
             this.currentTask.finish();
         }
+        checkAllReady();
     }
 
     public boolean skipCurrentPhase() {
@@ -368,17 +381,17 @@ public class Expedition {
         if (card instanceof DangerCard) {
             DangerCard danger = (DangerCard) card;
             dangersThisExpedition.add(danger);
-            game.getTrapManager().trigger(danger.getType(), this, this.currentRoom, this.players, false);
+            game.getTrapManager().trigger(danger.getCardType(), this, this.currentRoom, this.players, false);
             for (DPlayer dp : this.players) {
-                dp.sendMessage("§ePremier danger §c" + danger.getType().name() + " §erencontré ! Attention au prochain...");
+                dp.sendMessage(Plugin.getPrefix() + "§cPremier danger §4" + danger.getCardType().name() + " §crencontré ! Attention au prochain...");
             }
 
         } else if (card instanceof TreasureCard) {
             TreasureCard treasure = (TreasureCard) card;
             treasuresOnPath.add(treasure);
-            this.chestManager.setupTreasureChest(treasure);
+            this.chestManager.setupTreasureChest();
             for (DPlayer dp : this.players) {
-                dp.sendMessage("§6Un trésor de §e" + treasure.getValue() + " diamants §6repose dans le coffre ! §7(Récupérable en rentrant seul)");
+                dp.sendMessage(Plugin.getPrefix() + "§6Un trésor repose dans le coffre ! §7(Récupérable en rentrant seul)");
             }
 
         } else if (card instanceof DiamondsCard) {
@@ -392,34 +405,56 @@ public class Expedition {
 
             this.chestManager.setupDiamondsChest(this.players, sharePerPlayer, remainder);
 
-            for (DPlayer dp : this.players) {
-                if (sharePerPlayer > 0) {
-                    dp.sendMessage("§bOuvre le coffre pour récupérer ta part de §e" + sharePerPlayer + " diamants §b!"
-                            + (remainder > 0 ? " §7(§b" + remainder + " §7restent en trop)" : ""));
-                } else {
-                    dp.sendMessage("§7Pas assez de diamants pour tous : les §b" + remainder + " diamants §7restent sur le chemin !");
+            if (sharePerPlayer > 0) {
+                String diamondWord = (sharePerPlayer > 1) ? "diamants" : "diamant";
+                String header = Plugin.getPrefix() + "§bLe contenu du coffre est réparti entre les explorateurs :";
+                this.players.forEach(p -> p.sendMessage(header));
+
+                for (DPlayer dp : this.players) {
+                    String line = " §8• " + dp.getTeamColor() + dp.getName() + " §7reçoit §b" + sharePerPlayer + " " + diamondWord;
+                    this.players.forEach(p -> p.sendMessage(line));
                 }
+
+                if (remainder > 0) {
+                    String remWord = (remainder > 1) ? "diamants restent" : "diamant reste";
+                    String remLine = " §8• §7" + remainder + " " + remWord + " sur le chemin.";
+                    this.players.forEach(p -> p.sendMessage(remLine));
+                }
+            } else {
+                String remWord = (remainder > 1) ? "diamants restent" : "diamant reste";
+                String msg = Plugin.getPrefix() + "§7Pas assez de diamants pour tous : §b" + remainder + " " + remWord + " §7sur le chemin !";
+                this.players.forEach(p -> p.sendMessage(msg));
             }
         }
     }
 
     private String getCardMessage(Card card) {
         if (card instanceof DangerCard) {
-            return "§cCarte piochée : §lDANGER - " + ((DangerCard) card).getType().name();
+            return "§cCarte piochée : §lDANGER - " + ((DangerCard) card).getCardType().name();
         } else if (card instanceof TreasureCard) {
-            return "§6Carte piochée : §lTRÉSOR §e(" + ((TreasureCard) card).getValue() + " diamants)";
+            return "§6Carte piochée : §lTRÉSOR";
         } else if (card instanceof DiamondsCard) {
             return "§bCarte piochée : §lDIAMANTS §f(" + ((DiamondsCard) card).getDiamonds() + ")";
         }
         return "§fCarte piochée : INCONNUE";
     }
 
-    private void teleportEveryoneToRoom(DRoom room, boolean withBlindness) {
+    private void teleportEveryoneToRoom(DRoom room, boolean withBlindness, boolean isFatal) {
         if (room == null || room.getSpawn() == null) return;
 
+        String titleText = room.getTitle() != null ? room.getTitle() : "";
+        String subtitleText = room.getSubtitle() != null ? room.getSubtitle() : "";
+        float pitch = room.getSoundPitch();
+
+        if (isFatal) {
+            titleText = titleText.replace("§c§lDanger", "§4§lCALAMITÉ");
+            subtitleText = "§4Fuyez... si vous le pouvez !";
+            pitch = 0.7f;
+        }
+
         Title arriveTitle = Title.builder()
-                .title(room.getTitle() != null ? room.getTitle() : "")
-                .subtitle(room.getSubtitle() != null ? room.getSubtitle() : "")
+                .title(titleText)
+                .subtitle(subtitleText)
                 .fadeInTime(5)
                 .showTime(35)
                 .fadeOutTime(10)
@@ -432,7 +467,7 @@ public class Expedition {
             p.teleport(room.getSpawn());
             arriveTitle.send(p);
             if (room.getArriveSound() != null) {
-                p.playSound(room.getSpawn(), room.getArriveSound(), 1f, room.getSoundPitch());
+                p.playSound(room.getSpawn(), room.getArriveSound(), 1f, pitch);
             }
         }
     }
@@ -477,7 +512,66 @@ public class Expedition {
         game.onExpeditionFinished();
     }
 
+    public void toggleReady(DPlayer dp) {
+        if (this.phase != ExpeditionPhase.CHOICE || !this.players.contains(dp)) return;
+
+        dp.setReady(!dp.isReady());
+        giveReadyItem(dp);
+
+        Player p = dp.getPlayer();
+        if (p != null) {
+            p.playSound(p.getLocation(), Sound.CLICK, 0.8f, dp.isReady() ? 1.5f : 0.8f);
+            p.sendMessage(Plugin.getPrefix() + (dp.isReady() ? "§aTu es prêt !" : "§cTu n'es plus prêt."));
+        }
+
+        checkAllReady();
+    }
+
+    private void checkAllReady() {
+        if (this.phase != ExpeditionPhase.CHOICE || this.currentTask == null) return;
+        if (this.currentTask.getCurrentTimer() <= 5) return;
+
+        boolean allReady = !this.players.isEmpty() && this.players.stream().allMatch(DPlayer::isReady);
+        if (allReady) {
+            this.currentTask.setCurrentTimer(5);
+            broadcast("§aTous les explorateurs sont prêts ! §eTemps réduit à 5 secondes.");
+            for (DPlayer dp : this.players) {
+                Player p = dp.getPlayer();
+                if (p != null) {
+                    p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.2f);
+                }
+            }
+        }
+    }
+
+    private void giveReadyItem(DPlayer dp) {
+        Player p = dp.getPlayer();
+        if (p == null) return;
+
+        byte dyeColor = dp.isReady() ? (byte) 10 : (byte) 8; // Vert lime (prêt) / Gris (pas prêt)
+        String name = dp.isReady() ? "§a§lPRÊT §7(Clic droit pour annuler)" : "§7§lPAS PRÊT §7(Clic droit pour valider)";
+
+        p.getInventory().setItem(4, new CustomItemStack(Material.INK_SACK, 1, dyeColor)
+                .setDisplayName(name)
+                .build());
+        p.updateInventory();
+    }
+
+    private void clearReadyItems() {
+        for (DPlayer dp : this.players) {
+            dp.setReady(false);
+            Player p = dp.getPlayer();
+            if (p != null) {
+                p.getInventory().setItem(4, null);
+                p.updateInventory();
+            }
+        }
+    }
+
     private void broadcast(String message) {
-        this.players.forEach(p -> p.sendMessage(message));
+        String formatted = (message.contains("===") || message.contains("---"))
+                ? message
+                : Plugin.getPrefix() + message;
+        this.players.forEach(p -> p.sendMessage(formatted));
     }
 }

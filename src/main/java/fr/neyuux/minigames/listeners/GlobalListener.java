@@ -5,6 +5,7 @@ import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.GamePlayer;
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.enums.GameState;
+import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -17,11 +18,9 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
-import org.bukkit.event.player.PlayerDropItemEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.*;
 
 import java.util.Optional;
 
@@ -148,6 +147,25 @@ public class GlobalListener extends GameListener {
         if (ev.getAction() == Action.RIGHT_CLICK_BLOCK && ev.getClickedBlock() != null) {
             // Bloque l'ouverture des coffres, trappes, portes, boutons... sans casser les items en main
             ev.setUseInteractedBlock(Event.Result.DENY);
+        }
+    }
+
+    @EventHandler
+    public void onChat(AsyncPlayerChatEvent ev) {
+        ev.setCancelled(true);
+        String message = ev.getMessage();
+        Player player = ev.getPlayer();
+        Bukkit.getScheduler().runTask(Plugin.getInstance(), () ->
+                Plugin.getInstance().getChatManager().handleChat(player, message)
+        );
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onRegen(EntityRegainHealthEvent ev) {
+        if (!(ev.getEntity() instanceof Player)) return;
+        if (ev.getRegainReason() != EntityRegainHealthEvent.RegainReason.SATIATED) return;
+        if (!isPlaying() || !this.gameManager.getGameClass().canRegen()) {
+            ev.setCancelled(true);
         }
     }
 

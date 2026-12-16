@@ -2,6 +2,7 @@ package fr.neyuux.minigames.utils;
 
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 
 public class Zone {
 
@@ -58,5 +59,53 @@ public class Zone {
         return loc.getX() >= minX && loc.getX() <= maxX
                 && loc.getY() >= minY && loc.getY() <= maxY
                 && loc.getZ() >= minZ && loc.getZ() <= maxZ;
+    }
+
+    public void forEachBlock(java.util.function.Consumer<Block> action) {
+        if (this.world == null) return;
+
+        int xMin, yMin, zMin, xMax, yMax, zMax;
+        if (this.isRadius && this.center != null) {
+            int r = (int) Math.ceil(Math.sqrt(this.radiusSquared));
+            xMin = center.getBlockX() - r;
+            yMin = center.getBlockY() - r;
+            zMin = center.getBlockZ() - r;
+            xMax = center.getBlockX() + r;
+            yMax = center.getBlockY() + r;
+            zMax = center.getBlockZ() + r;
+        } else {
+            xMin = (int) Math.floor(minX);
+            yMin = (int) Math.floor(minY);
+            zMin = (int) Math.floor(minZ);
+            xMax = (int) Math.floor(maxX);
+            yMax = (int) Math.floor(maxY);
+            zMax = (int) Math.floor(maxZ);
+        }
+
+        for (int x = xMin; x <= xMax; x++) {
+            for (int y = yMin; y <= yMax; y++) {
+                for (int z = zMin; z <= zMax; z++) {
+                    Block block = this.world.getBlockAt(x, y, z);
+                    if (contains(block.getLocation().add(0.5, 0.5, 0.5))) {
+                        action.accept(block);
+                    }
+                }
+            }
+        }
+    }
+
+    public Location getCenterLocation() {
+        if (this.world == null) return null;
+
+        if (this.isRadius) {
+            return this.center != null ? this.center.clone() : null;
+        }
+
+        return new Location(
+                this.world,
+                (minX + maxX) / 2.0,
+                (minY + maxY) / 2.0,
+                (minZ + maxZ) / 2.0
+        );
     }
 }

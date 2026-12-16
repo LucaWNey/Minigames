@@ -4,17 +4,17 @@ import lombok.Getter;
 
 public class DangerCard extends Card {
     @Getter
-    private final DangerCardType type;
+    private final DangerCardType cardType;
 
-    public DangerCard(DangerCardType type){
+    public DangerCard(DangerCardType cardType){
 
         super(Card.CardType.DANGER);
-        this.type=type;
+        this.cardType = cardType;
     }
 
     public enum DangerCardType {
         ARAIGNEE,
-        DERZEK,
+        DERZERK,
         POULET,
         TNT_RUN,
         BACKROOM,

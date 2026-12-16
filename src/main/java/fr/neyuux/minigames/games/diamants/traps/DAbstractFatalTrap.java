@@ -1,9 +1,12 @@
 package fr.neyuux.minigames.games.diamants.traps;
 
 import fr.neyuux.minigames.games.diamants.DPlayer;
+import fr.neyuux.minigames.games.diamants.rooms.DRoom;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -75,6 +78,19 @@ public abstract class DAbstractFatalTrap implements DFatalTrap {
         this.appliedEffects.clear();
 
         onCleanup();
+    }
+
+    protected void replaceLaddersWithIronBars(DRoom room) {
+        if (room == null || room.getLadderZone() == null) return;
+
+        room.getLadderZone().forEachBlock(block -> {
+            Block current = block;
+            while (current.getType() == Material.LADDER) {
+                saveBlock(current);
+                current.setType(Material.IRON_FENCE, false);
+                current = current.getRelative(BlockFace.UP);
+            }
+        });
     }
 
 

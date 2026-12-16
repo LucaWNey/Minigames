@@ -1,5 +1,6 @@
 package fr.neyuux.minigames;
 
+import fr.neyuux.minigames.chat.ChatManager;
 import fr.neyuux.minigames.commands.MGMainCommand;
 import fr.neyuux.minigames.games.diamants.commands.builder.DiamantsCommand;
 import fr.neyuux.minigames.items.CustomItemStack;
@@ -29,6 +30,7 @@ public class Plugin extends JavaPlugin {
     private GameManager gameManager;
     private ScoreboardManager scoreboardManager;
     private ActionBarManager actionBarManager;
+    private ChatManager chatManager;
     private World world;
 
 
@@ -41,6 +43,7 @@ public class Plugin extends JavaPlugin {
         this.scoreboardManager.start();
         this.actionBarManager = new ActionBarManager(this);
         this.actionBarManager.start();
+        this.chatManager = new ChatManager(this);
         this.world = Bukkit.getWorld(WORLD_NAME);
         if (this.world == null) {
             this.getLogger().warning("Le monde '" + WORLD_NAME + "' est introuvable ! Utilisation du monde par défaut.");

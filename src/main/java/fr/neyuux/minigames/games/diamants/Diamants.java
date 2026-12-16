@@ -6,6 +6,7 @@ import fr.neyuux.minigames.GameListener;
 import fr.neyuux.minigames.GamePlayer;
 import fr.neyuux.minigames.Games;
 import fr.neyuux.minigames.enums.GameState;
+import fr.neyuux.minigames.games.diamants.cards.DangerCard;
 import fr.neyuux.minigames.games.diamants.inventories.DiamantsConfigInv;
 import fr.neyuux.minigames.interfaces.Teams;
 import fr.neyuux.minigames.teams.GameTeam;
@@ -17,7 +18,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 @Getter
 public class Diamants extends GameClass implements Teams {
@@ -86,10 +86,7 @@ public class Diamants extends GameClass implements Teams {
     @Override
     public boolean canTakeDamage() {
         if (currentGame == null || currentGame.getCurrentExpedition() == null) return false;
-        Expedition exp = currentGame.getCurrentExpedition();
-        return exp.getPhase() == Expedition.ExpeditionPhase.FATAL_TRAP
-                && exp.getCurrentRoom() != null
-                && exp.getCurrentRoom().isFatal();
+        return currentGame.getCurrentExpedition().getPhase() == Expedition.ExpeditionPhase.FATAL_TRAP;
     }
 
     @Override
@@ -98,10 +95,22 @@ public class Diamants extends GameClass implements Teams {
             return super.getScoreboardLines(gamePlayer);
         }
 
+        DPlayer dPlayer = (DPlayer) gamePlayer;
+
         if (gameManager.getCurrentState() == GameState.FINISHED) {
-            DPlayer dPlayer = (DPlayer) gamePlayer;
             List<String> lines = new ArrayList<>();
             lines.add("");
+
+            if (!currentGame.isPodiumRevealed()) {
+                lines.add("§6§lFin de la Partie");
+                lines.add("");
+                lines.add("§7Révélation du podium...");
+                lines.add("");
+                lines.add("§fTon coffre : §a" + dPlayer.getChestDiamonds() + " ◆");
+                lines.add("");
+                return lines;
+            }
+
             lines.add("§6§lClassement Final");
             lines.add("");
 
@@ -127,36 +136,47 @@ public class Diamants extends GameClass implements Teams {
             return lines;
         }
 
-        DPlayer dPlayer = (DPlayer) gamePlayer;
         Expedition exp = currentGame.getCurrentExpedition();
         List<String> lines = new ArrayList<>();
 
+        // Bloc Général
         lines.add("");
         lines.add("§fExpédition : §e" + currentGame.getCurrentExpeditionNumber() + "§7/§e" + CONFIG.getExpeditionsCount());
-        if (exp != null) {
-            lines.add("§fManche : §6#" + exp.getCurrentRound());
-        }
-        lines.add("");
         lines.add("§fCoffre : §a" + dPlayer.getChestDiamonds() + " ◆");
-        lines.add("§fPoche : §b" + dPlayer.getPocketDiamonds() + " ◆");
 
+        // Bloc Expédition actuelle
         if (exp != null) {
-            lines.add("§fChemin : §b" + exp.getDiamondsOnPath() + " ◆"
-                    + (exp.getTreasuresOnPath().isEmpty() ? "" : " §6+" + exp.getTreasuresOnPath().size() + "T"));
             lines.add("");
+            lines.add("§fManche : §6#" + exp.getCurrentRound());
+            lines.add("§fPoche : §b" + dPlayer.getPocketDiamonds() + " ◆");
+            lines.add("§fRetour : §b" + exp.getDiamondsOnPath() + " ◆"
+                    + (exp.getTreasuresOnPath().isEmpty() ? "" : " §6+" + exp.getTreasuresOnPath().size() + "T"));
 
+            // Bloc Dangers (1 par ligne)
+            lines.add("");
             if (exp.getDangersThisExpedition().isEmpty()) {
                 lines.add("§fDangers : §aAucun");
             } else {
-                String dangers = exp.getDangersThisExpedition().stream()
-                        .map(d -> d.getType().name().substring(0, Math.min(3, d.getType().name().length())))
-                        .collect(Collectors.joining("§7, §c"));
-                lines.add("§fDangers (§c" + exp.getDangersThisExpedition().size() + "§f) : §c" + dangers);
+                lines.add("§fDangers (§c" + exp.getDangersThisExpedition().size() + "§f) :");
+                for (DangerCard danger : exp.getDangersThisExpedition()) {
+                    lines.add(" §8• §c" + formatDangerName(danger.getCardType()));
+                }
             }
         }
 
         lines.add("");
         return lines;
+    }
+
+    private String formatDangerName(DangerCard.DangerCardType type) {
+        switch (type) {
+            case ARAIGNEE: return "Araignée";
+            case DERZERK: return "Derzerk";
+            case POULET: return "Poulet";
+            case TNT_RUN: return "TNT Run";
+            case BACKROOM: return "Backroom";
+            default: return type.name();
+        }
     }
 
     @Override

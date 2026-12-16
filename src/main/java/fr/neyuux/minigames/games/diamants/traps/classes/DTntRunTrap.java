@@ -10,6 +10,7 @@ import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 
@@ -21,9 +22,10 @@ import java.util.Set;
 public class DTntRunTrap extends DAbstractFatalTrap {
 
     private static final long START_DELAY_TICKS = 50L;
-    private static final long BREAK_DELAY_TICKS = 7L;
+    private static final long BREAK_DELAY_TICKS = 6L;
     private static final double FALL_DEATH_OFFSET = 12.0;
     private static final double HITBOX_OFFSET = 0.3;
+    private static final long LADDER_REMOVE_DELAY_TICKS = 30L;
 
     private final Set<Location> scheduledBlocks = new HashSet<>();
 
@@ -34,7 +36,9 @@ public class DTntRunTrap extends DAbstractFatalTrap {
 
         if (!fatal) return;
 
-        double deathY = center.getY() - FALL_DEATH_OFFSET;
+        prepareFatalArena(room);
+
+        double deathY = room.getLadderZone().getCenterLocation().getBlockY() - FALL_DEATH_OFFSET;
         center.getWorld().playSound(center, Sound.FUSE, 1.5f, 1.0f);
 
         trackTask(new BukkitRunnable() {
@@ -65,6 +69,11 @@ public class DTntRunTrap extends DAbstractFatalTrap {
         }.runTaskTimer(Plugin.getInstance(), START_DELAY_TICKS, 2L));
     }
 
+    @Override
+    public String getDeathMessage(DPlayer victim, Entity killer) {
+        return victim.getTeamColor() + victim.getName() + " §cest tombé dans le vide !";
+    }
+
     private void checkBlocksUnderPlayer(Location playerLoc) {
         double y = playerLoc.getY() - 0.1;
 
@@ -83,34 +92,69 @@ public class DTntRunTrap extends DAbstractFatalTrap {
         }
     }
 
+    @SuppressWarnings("deprecation")
     private boolean isBreakableFloor(Block block) {
         Material type = block.getType();
-        return type == Material.SAND
-                || type == Material.GRAVEL
-                || type == Material.TNT;
+        if (type != Material.SAND && type != Material.GRAVEL) {
+            return false;
+        }
+        Block below = block.getRelative(BlockFace.DOWN);
+        return below.getType() == Material.WOOL && below.getData() == (byte) 14;
     }
 
     private void scheduleBreak(Block block) {
         Location loc = block.getLocation();
         if (!this.scheduledBlocks.add(loc)) return;
 
-        saveBlock(block);
         Block below = block.getRelative(BlockFace.DOWN);
-        boolean hasTntBelow = below.getType() == Material.TNT;
-        if (hasTntBelow) {
-            saveBlock(below);
-        }
+
+        // Sauvegarde la laine rouge en premier pour qu'elle soit restaurée avant le sable/gravier
+        saveBlock(below);
+        saveBlock(block);
 
         trackTask(new BukkitRunnable() {
             @Override
             public void run() {
-                // false = pas de mise à jour physique (évite de faire tomber le sable/gravier voisin)
+                // pas de mise à jour physique
                 block.setType(Material.AIR, false);
-                if (hasTntBelow) {
-                    below.setType(Material.AIR, false);
-                }
+                below.setType(Material.AIR, false);
             }
         }.runTaskLater(Plugin.getInstance(), BREAK_DELAY_TICKS));
+    }
+
+    @SuppressWarnings("deprecation")
+    private void prepareFatalArena(DRoom room) {
+        // Remplace les trapdoors par du sable + laine rouge en dessous
+        if (room.getTrapdoorZone() != null) {
+            room.getTrapdoorZone().forEachBlock(block -> {
+                if (block.getType() == Material.TRAP_DOOR || block.getType() == Material.IRON_TRAPDOOR) {
+                    Block below = block.getRelative(BlockFace.DOWN);
+                    saveBlock(below);
+                    saveBlock(block);
+
+                    below.setType(Material.WOOL, false);
+                    below.setData((byte) 14, false);
+                    block.setType(Material.SAND, false);
+                }
+            });
+        }
+
+        // Supprime l'échelle et les blocs de barrier
+        if (room.getLadderZone() != null) {
+            trackTask(new BukkitRunnable() {
+                @Override
+                public void run() {
+                    room.getLadderZone().forEachBlock(block -> {
+                        Block current = block;
+                        while (current.getType() == Material.LADDER || current.getType() == Material.BARRIER) {
+                            saveBlock(current);
+                            current.setType(Material.AIR, false);
+                            current = current.getRelative(BlockFace.UP);
+                        }
+                    });
+                }
+            }.runTaskLater(Plugin.getInstance(), LADDER_REMOVE_DELAY_TICKS));
+        }
     }
 
     @Override

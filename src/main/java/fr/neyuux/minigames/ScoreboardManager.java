@@ -1,14 +1,16 @@
 package fr.neyuux.minigames;
 
-import fr.minuskube.netherboard.Netherboard;
-import fr.minuskube.netherboard.bukkit.BPlayerBoard;
+import fr.neyuux.minigames.utils.ScoreboardSign;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 public class ScoreboardManager {
 
@@ -18,6 +20,7 @@ public class ScoreboardManager {
     };
 
     private final Plugin plugin;
+    private final Map<UUID, ScoreboardSign> boards = new HashMap<>();
     private BukkitTask updateTask;
 
     public ScoreboardManager(Plugin plugin) {
@@ -42,32 +45,36 @@ public class ScoreboardManager {
             this.updateTask.cancel();
             this.updateTask = null;
         }
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            deleteBoard(player);
+        for (ScoreboardSign board : this.boards.values()) {
+            board.destroy();
         }
+        this.boards.clear();
     }
 
     public void createBoard(Player player) {
-        Netherboard.instance().createBoard(player, Plugin.getPrefixWithoutArrow());
+        deleteBoard(player);
+        ScoreboardSign board = new ScoreboardSign(player, Plugin.getPrefixWithoutArrow());
+        board.create();
+        this.boards.put(player.getUniqueId(), board);
         updateBoard(player);
     }
 
     public void deleteBoard(Player player) {
-        if (Netherboard.instance().hasBoard(player)) {
-            Netherboard.instance().deleteBoard(player);
+        ScoreboardSign board = this.boards.remove(player.getUniqueId());
+        if (board != null) {
+            board.destroy();
         }
     }
 
     public void updateBoard(Player player) {
-        BPlayerBoard board = Netherboard.instance().getBoard(player);
+        ScoreboardSign board = this.boards.get(player.getUniqueId());
         if (board == null) {
-            board = Netherboard.instance().createBoard(player, Plugin.getPrefixWithoutArrow());
+            board = new ScoreboardSign(player, Plugin.getPrefixWithoutArrow());
+            board.create();
+            this.boards.put(player.getUniqueId(), board);
         }
 
-        String title = Plugin.getPrefixWithoutArrow();
-        if (!board.getName().equals(title)) {
-            board.setName(title);
-        }
+        board.setObjectiveName(Plugin.getPrefixWithoutArrow());
 
         GameManager gm = this.plugin.getGameManager();
         List<String> lines;
@@ -78,7 +85,14 @@ public class ScoreboardManager {
             lines = getLobbyLines();
         }
 
-        board.setAll(formatLines(lines));
+        String[] formatted = formatLines(lines);
+        for (int i = 0; i < 15; i++) {
+            if (i < formatted.length) {
+                board.setLine(i, formatted[i]);
+            } else {
+                board.removeLine(i);
+            }
+        }
     }
 
     private List<String> getLobbyLines() {
@@ -92,13 +106,13 @@ public class ScoreboardManager {
     }
 
     private String[] formatLines(List<String> lines) {
-        String[] result = new String[lines.size()];
-        int emptyIndex = 0;
+        int size = Math.min(lines.size(), 15);
+        String[] result = new String[size];
 
-        for (int i = 0; i < lines.size(); i++) {
+        for (int i = 0; i < size; i++) {
             String line = lines.get(i);
             if (line == null || line.isEmpty()) {
-                line = EMPTY_LINE_KEYS[emptyIndex++ % EMPTY_LINE_KEYS.length];
+                line = EMPTY_LINE_KEYS[i];
             }
             result[i] = line;
         }

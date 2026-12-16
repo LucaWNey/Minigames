@@ -37,6 +37,7 @@ public class WaitTask {
     private final Map<Integer, Title> titles = new HashMap<>();
     private final Map<Integer, BiFunction<GamePlayer, Integer, Title>> playerTitles = new HashMap<>();
     private final Map<Integer, Runnable> sounds = new HashMap<>();
+    private final Map<Integer, Runnable> actions = new HashMap<>();
 
     private String actionBarKey;
     private IntFunction<String> actionBarFormatter;
@@ -115,6 +116,10 @@ public class WaitTask {
 
                 if (sounds.containsKey(currentTimer)) {
                     sounds.get(currentTimer).run();
+                }
+
+                if (actions.containsKey(currentTimer)) {
+                    actions.get(currentTimer).run();
                 }
 
                 currentTimer--;
@@ -227,6 +232,11 @@ public class WaitTask {
                 p.playSound(p.getLocation(), sound, volume, pitch);
             }
         });
+        return this;
+    }
+
+    public WaitTask action(int timer, Runnable action) {
+        this.actions.put(timer, action);
         return this;
     }
 

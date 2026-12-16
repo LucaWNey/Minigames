@@ -7,7 +7,7 @@ import org.bukkit.Material;
 @Getter
 public enum Games {
     NONE("§6§lMinigames", null, Material.BARRIER, 0, 0, 0),
-    DIAMANTS("§a§lDiamants", Diamants.class, Material.DIAMOND, 0, 0, 0);
+    DIAMANTS("§a§lDiamants", Diamants.class, Material.DIAMOND, 1003.5, 113.2, -328.5);
 
     private final String prefix;
     private final Class<? extends GameClass> clazz;

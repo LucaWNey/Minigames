@@ -53,6 +53,7 @@ public class GameManager {
 
         this.activeListeners.forEach(GameListener::unregister);
         this.activeListeners.clear();
+        Plugin.getInstance().getChatManager().clearTeamChats();
 
         this.teamManager.clearTeams();
         this.players.clear();
@@ -86,6 +87,7 @@ public class GameManager {
                 this.activeListeners.addAll(listeners);
                 this.activeListeners.forEach(GameListener::register);
             }
+            Plugin.getInstance().getChatManager().clearTeamChats();
 
             this.gameClass.onEnable();
 

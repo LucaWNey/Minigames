@@ -14,7 +14,7 @@ public class DiamantsConfiguration {
 
     private List<Card> defaultDeck = new ArrayList<>();
     private int expeditionsCount = 5;
-    private int choiceTimeSeconds = 10;
+    private int choiceTimeSeconds = 60;
     private int baseTreasureValue = 5;
     private int highTreasureValue = 10;
 
@@ -43,13 +43,13 @@ public class DiamantsConfiguration {
 
     public long countDangers(DangerCard.DangerCardType type) {
         return defaultDeck.stream()
-                .filter(c -> c instanceof DangerCard && ((DangerCard) c).getType() == type)
+                .filter(c -> c instanceof DangerCard && ((DangerCard) c).getCardType() == type)
                 .count();
     }
 
     public void removeOneDanger(DangerCard.DangerCardType type) {
         defaultDeck.stream()
-                .filter(c -> c instanceof DangerCard && ((DangerCard) c).getType() == type)
+                .filter(c -> c instanceof DangerCard && ((DangerCard) c).getCardType() == type)
                 .findFirst()
                 .ifPresent(defaultDeck::remove);
     }

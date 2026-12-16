@@ -3,7 +3,9 @@ package fr.neyuux.minigames.utils;
 import fr.neyuux.minigames.GamePlayer;
 import fr.neyuux.minigames.Plugin;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 
 import java.util.Collection;
@@ -53,5 +55,32 @@ public final class LocationUtils {
             }
         }
         return nearest;
+    }
+
+    public static Location randomSafeLocation(World world, int x1, int z1, int x2, int z2, int minY, int maxY) {
+        if (world == null) return null;
+
+        int minX = Math.min(x1, x2);
+        int maxX = Math.max(x1, x2);
+        int minZ = Math.min(z1, z2);
+        int maxZ = Math.max(z1, z2);
+
+        for (int attempt = 0; attempt < 40; attempt++) {
+            int x = minX + Plugin.RANDOM.nextInt(maxX - minX + 1);
+            int z = minZ + Plugin.RANDOM.nextInt(maxZ - minZ + 1);
+
+            for (int y = maxY; y >= minY; y--) {
+                Block ground = world.getBlockAt(x, y - 1, z);
+                Block feet = world.getBlockAt(x, y, z);
+                Block head = world.getBlockAt(x, y + 1, z);
+
+                if (ground.getType().isSolid()
+                        && feet.getType() == Material.AIR
+                        && head.getType() == Material.AIR) {
+                    return new Location(world, x + 0.5, y, z + 0.5);
+                }
+            }
+        }
+        return null;
     }
 }

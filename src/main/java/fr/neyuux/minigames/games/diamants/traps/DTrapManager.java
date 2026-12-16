@@ -5,6 +5,7 @@ import fr.neyuux.minigames.games.diamants.Expedition;
 import fr.neyuux.minigames.games.diamants.cards.DangerCard;
 import fr.neyuux.minigames.games.diamants.rooms.DRoom;
 import fr.neyuux.minigames.games.diamants.traps.classes.*;
+import lombok.Getter;
 
 import java.util.EnumMap;
 import java.util.List;
@@ -13,11 +14,12 @@ import java.util.Map;
 public class DTrapManager {
 
     private final Map<DangerCard.DangerCardType, DFatalTrap> traps = new EnumMap<>(DangerCard.DangerCardType.class);
+    @Getter
     private DFatalTrap activeTrap;
 
     public DTrapManager() {
         registerTrap(DangerCard.DangerCardType.ARAIGNEE, new DSpiderTrap());
-        registerTrap(DangerCard.DangerCardType.DERZEK, new DDerzekTrap());
+        registerTrap(DangerCard.DangerCardType.DERZERK, new DDerzekTrap());
         registerTrap(DangerCard.DangerCardType.POULET, new DChickenTrap());
         registerTrap(DangerCard.DangerCardType.TNT_RUN, new DTntRunTrap());
         registerTrap(DangerCard.DangerCardType.BACKROOM, new DBackroomsTrap());
@@ -43,4 +45,5 @@ public class DTrapManager {
             this.activeTrap = null;
         }
     }
+
 }

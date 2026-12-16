@@ -2,7 +2,6 @@ package fr.neyuux.minigames.games.diamants.rooms;
 
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.games.diamants.DPlayer;
-import fr.neyuux.minigames.games.diamants.cards.TreasureCard;
 import fr.neyuux.minigames.items.CustomItemStack;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -77,14 +76,14 @@ public class DChestManager {
         }
     }
 
-    public void setupTreasureChest(TreasureCard treasure) {
+    public void setupTreasureChest() {
         clear();
 
         this.currentInventory = Bukkit.createInventory(null, 27, "§6§lCoffre au Trésor");
         fillCorners(this.currentInventory, (short) 4); // Vitres jaunes
 
         ItemStack relic = new CustomItemStack(Material.GOLD_INGOT, 1)
-                .setDisplayName("§6§lRelique §e(" + treasure.getValue() + " diamants)")
+                .setDisplayName("§6§lRelique")
                 .setLore(
                         " §8§l| §7Un trésor unique repose ici.",
                         "",

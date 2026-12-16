@@ -49,6 +49,8 @@ public abstract class GameClass {
 
     public boolean canDamageMobs() { return false; }
 
+    public boolean canRegen() { return false; }
+
     public void processSpectator(GamePlayer gamePlayer) {}
 
     public void processPlayer(GamePlayer gamePlayer) {}

@@ -34,6 +34,7 @@ public class DiamantsGame {
     private int currentExpeditionNumber = 0;
     private Expedition currentExpedition;
     private int treasureCount = 0;
+    private boolean podiumRevealed = false;
     private final List<List<DPlayer>> finalRanking = new ArrayList<>();
     private final List<BukkitTask> endGameTasks = new ArrayList<>();
     private WaitTask endGameWaitTask;
@@ -65,6 +66,8 @@ public class DiamantsGame {
             }
         }
 
+        roomManager.getEntranceRoom().getSpawn().getWorld().setTime(18000L);
+        this.podiumRevealed = false;
         startNextExpedition();
     }
 
@@ -128,6 +131,7 @@ public class DiamantsGame {
     public void endGame() {
         forceStop();
         Plugin.getInstance().getGameManager().setCurrentState(GameState.FINISHED);
+        this.podiumRevealed = false;
 
         // Calcul du classement groupé par score décroissant
         this.finalRanking.clear();
@@ -146,13 +150,14 @@ public class DiamantsGame {
                 .fadeOutTime(10)
                 .build();
 
+        if (podiumSpawn != null)
+            podiumSpawn.getWorld().setTime(0);
+
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.setGameMode(GameMode.ADVENTURE);
             p.setHealth(p.getMaxHealth());
             p.setFoodLevel(20);
-            if (podiumSpawn != null) {
-                p.teleport(podiumSpawn);
-            }
+            p.teleport(podiumSpawn);
             endTitle.send(p);
             p.playSound(p.getLocation(), Sound.CHICKEN_EGG_POP, 1.2f, 1.0f);
             Plugin.getInstance().getScoreboardManager().updateBoard(p);
@@ -214,9 +219,12 @@ public class DiamantsGame {
                 .fadeOutTime(20)
                 .build();
 
+        this.podiumRevealed = true;
+
         for (Player p : Bukkit.getOnlinePlayers()) {
             winTitle.send(p);
             p.playSound(p.getLocation(), Sound.WITHER_DEATH, 1.0f, 1.0f);
+            Plugin.getInstance().getScoreboardManager().updateBoard(p);
         }
 
         broadcastFinalRanking();

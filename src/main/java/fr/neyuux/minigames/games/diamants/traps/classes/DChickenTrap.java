@@ -9,16 +9,13 @@ import fr.neyuux.minigames.utils.LocationUtils;
 import fr.neyuux.minigames.utils.MobBuilder;
 import fr.neyuux.minigames.utils.NMSUtils;
 import fr.neyuux.minigames.utils.pathfinders.PathfinderGoalFollowTarget;
-import net.minecraft.server.v1_8_R3.EntityChicken;
-import net.minecraft.server.v1_8_R3.PathfinderGoal;
 import org.bukkit.Location;
 import org.bukkit.Sound;
-import org.bukkit.craftbukkit.v1_8_R3.entity.CraftChicken;
-import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
 import org.bukkit.entity.Chicken;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.Vector;
 
 import java.util.HashSet;
 import java.util.List;
@@ -27,11 +24,18 @@ import java.util.UUID;
 
 public class DChickenTrap extends DAbstractFatalTrap {
 
-    private static final int CHICKENS_PER_PLAYER = 4;
-    private static final int MIN_CHICKENS = 8;
-    private static final double SPAWN_RADIUS = 4.5;
-    private static final double CHASE_SPEED = 0.75D;
-    private static final double TRIGGER_DISTANCE_SQ = 1.2D;
+    private static final int INITIAL_CHICKEN_COUNT = 20;
+    private static final int CHICKENS_PER_WAVE = 4;
+    private static final long SPAWN_INTERVAL_TICKS = 25L; // Toutes les 1.25s
+
+    private static final double CHASE_SPEED = 4D;
+    private static final double TRIGGER_DISTANCE_SQ = 3D;
+    private static final double EXPLOSION_RADIUS = 3.5D;
+    private static final double EXPLOSION_DAMAGE = 7.0D;
+    private static final long PRIME_TICKS = 15L;
+
+    private static final int ROOM_X1 = 869, ROOM_Z1 = -102;
+    private static final int ROOM_X2 = 772, ROOM_Z2 = -158;
 
     private final Set<UUID> primedChickens = new HashSet<>();
 
@@ -40,32 +44,31 @@ public class DChickenTrap extends DAbstractFatalTrap {
         Location center = room.getSpawn();
         if (center == null || center.getWorld() == null) return;
 
-        int count = fatal
-                ? Math.max(MIN_CHICKENS, victims.size() * CHICKENS_PER_PLAYER)
-                : MIN_CHICKENS;
-
-        center.getWorld().playSound(center, Sound.CHICKEN_IDLE, 1.5f, fatal ? 0.8f : 1.0f);
-
-        for (int i = 0; i < count; i++) {
-            Location spawnLoc = LocationUtils.randomOffset(center, 1.5, SPAWN_RADIUS, 0.2);
-
-            Chicken chicken = MobBuilder.of(Chicken.class)
-                    .name("§e§lPoulet Explosif", false)
-                    .canPickupItems(false)
-                    .persistent()
-                    .spawn(spawnLoc);
-
-            if (chicken == null) continue;
-
-            if (fatal) {
-                injectFollowGoal(chicken, victims);
-            }
-
-            trackEntity(chicken);
+        // Vague initiale
+        for (int i = 0; i < INITIAL_CHICKEN_COUNT; i++) {
+            spawnChicken(center, victims, fatal);
         }
 
         if (!fatal) return;
 
+        replaceLaddersWithIronBars(room);
+
+        // Apparition continue pendant la calamité
+        trackTask(new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (victims.isEmpty()) {
+                    cancel();
+                    return;
+                }
+
+                for (int i = 0; i < CHICKENS_PER_WAVE; i++) {
+                    spawnChicken(center, victims, true);
+                }
+            }
+        }.runTaskTimer(Plugin.getInstance(), SPAWN_INTERVAL_TICKS, SPAWN_INTERVAL_TICKS));
+
+        // Détection d'explosion
         trackTask(new BukkitRunnable() {
             @Override
             public void run() {
@@ -88,6 +91,32 @@ public class DChickenTrap extends DAbstractFatalTrap {
         }.runTaskTimer(Plugin.getInstance(), 5L, 2L));
     }
 
+    @Override
+    public String getDeathMessage(DPlayer victim, Entity killer) {
+        return victim.getTeamColor() + victim.getName() + " §ca explosé §e§lPouler§c.";
+    }
+
+    private void spawnChicken(Location center, List<DPlayer> victims, boolean fatal) {
+        Location spawnLoc = LocationUtils.randomSafeLocation(
+                center.getWorld(), ROOM_X1, ROOM_Z1, ROOM_X2, ROOM_Z2, 9, 40
+        );
+        if (spawnLoc == null) return;
+
+        Chicken chicken = MobBuilder.of(Chicken.class)
+                .name("§e§lPouler", false)
+                .canPickupItems(false)
+                .persistent()
+                .spawn(spawnLoc);
+
+        if (chicken == null) return;
+
+        if (fatal) {
+            injectFollowGoal(chicken, victims);
+        }
+
+        trackEntity(chicken);
+    }
+
     private void primeChicken(Chicken chicken) {
         this.primedChickens.add(chicken.getUniqueId());
 
@@ -104,12 +133,25 @@ public class DChickenTrap extends DAbstractFatalTrap {
 
                 Location explodeLoc = chicken.getLocation();
                 chicken.remove();
+
                 explodeLoc.getWorld().createExplosion(
                         explodeLoc.getX(), explodeLoc.getY(), explodeLoc.getZ(),
-                        3.0F, false, false
+                        0.0F, false, false
                 );
+
+                double radiusSq = EXPLOSION_RADIUS * EXPLOSION_RADIUS;
+
+                for (Entity nearby : explodeLoc.getWorld().getNearbyEntities(explodeLoc, EXPLOSION_RADIUS, EXPLOSION_RADIUS, EXPLOSION_RADIUS)) {
+                    if (!(nearby instanceof Player)) continue;
+                    Player target = (Player) nearby;
+                    if (target.getLocation().distanceSquared(explodeLoc) > radiusSq) continue;
+
+                    target.damage(EXPLOSION_DAMAGE);
+                    Vector kb = target.getLocation().toVector().subtract(explodeLoc.toVector()).setY(0.4).normalize().multiply(0.6);
+                    target.setVelocity(kb);
+                }
             }
-        }.runTaskLater(Plugin.getInstance(), 20L));
+        }.runTaskLater(Plugin.getInstance(), PRIME_TICKS));
     }
 
     private void injectFollowGoal(Chicken chicken, List<DPlayer> victims) {

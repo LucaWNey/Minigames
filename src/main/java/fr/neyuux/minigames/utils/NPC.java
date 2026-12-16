@@ -7,9 +7,11 @@ import lombok.Getter;
 import net.minecraft.server.v1_8_R3.*;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Sound;
 import org.bukkit.craftbukkit.v1_8_R3.CraftServer;
 import org.bukkit.craftbukkit.v1_8_R3.CraftWorld;
 import org.bukkit.craftbukkit.v1_8_R3.inventory.CraftItemStack;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 
@@ -107,6 +109,43 @@ public class NPC {
     public void swingArm() {
         if (!this.spawned) return;
         NMSUtils.broadcastPacket(new PacketPlayOutAnimation(this.handle, 0));
+    }
+
+    public void playHurtAnimation() {
+        if (!this.spawned) return;
+        NMSUtils.broadcastPacket(new PacketPlayOutEntityStatus(this.handle, (byte) 2));
+        this.location.getWorld().playSound(this.location, Sound.HURT_FLESH, 1.0f, 1.0f);
+    }
+
+    public void showTo(Player player) {
+        if (!this.spawned || player == null || !player.isOnline()) return;
+
+        NMSUtils.sendPacket(player, new PacketPlayOutPlayerInfo(
+                PacketPlayOutPlayerInfo.EnumPlayerInfoAction.ADD_PLAYER, this.handle
+        ));
+        NMSUtils.sendPacket(player, new PacketPlayOutNamedEntitySpawn(this.handle));
+
+        this.handle.getDataWatcher().watch(10, (byte) 0x7F);
+        NMSUtils.sendPacket(player, new PacketPlayOutEntityMetadata(this.handle.getId(), this.handle.getDataWatcher(), true));
+        NMSUtils.sendPacket(player, new PacketPlayOutEntityHeadRotation(
+                this.handle, NMSUtils.toAngleByte(this.location.getYaw())
+        ));
+
+        for (Map.Entry<Integer, net.minecraft.server.v1_8_R3.ItemStack> entry : this.equipment.entrySet()) {
+            NMSUtils.sendPacket(player, new PacketPlayOutEntityEquipment(
+                    this.handle.getId(), entry.getKey(), entry.getValue()
+            ));
+        }
+
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (!spawned || !player.isOnline()) return;
+                NMSUtils.sendPacket(player, new PacketPlayOutPlayerInfo(
+                        PacketPlayOutPlayerInfo.EnumPlayerInfoAction.REMOVE_PLAYER, handle
+                ));
+            }
+        }.runTaskLater(Plugin.getInstance(), 20L);
     }
 
     public void destroy() {
