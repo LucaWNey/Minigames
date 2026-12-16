@@ -1,9 +1,11 @@
 package fr.neyuux.minigames.utils;
 
 import net.minecraft.server.v1_8_R3.*;
+import org.bukkit.Material;
 import org.bukkit.craftbukkit.v1_8_R3.entity.CraftEntity;
 import org.bukkit.craftbukkit.v1_8_R3.entity.CraftLivingEntity;
 import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
+import org.bukkit.craftbukkit.v1_8_R3.inventory.CraftItemStack;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -12,6 +14,19 @@ import java.lang.reflect.Field;
 import java.util.Collection;
 
 public final class NMSUtils {
+
+    private static final Field TAB_FOOTER_FIELD;
+
+    static {
+        Field footerField = null;
+        try {
+            footerField = PacketPlayOutPlayerListHeaderFooter.class.getDeclaredField("b");
+            footerField.setAccessible(true);
+        } catch (NoSuchFieldException e) {
+            e.printStackTrace();
+        }
+        TAB_FOOTER_FIELD = footerField;
+    }
 
     private NMSUtils() {
     }
@@ -127,12 +142,12 @@ public final class NMSUtils {
         PacketPlayOutPlayerListHeaderFooter packet = new PacketPlayOutPlayerListHeaderFooter(
                 new ChatComponentText(header != null ? header : "")
         );
-        try {
-            Field footerField = packet.getClass().getDeclaredField("b");
-            footerField.setAccessible(true);
-            footerField.set(packet, new ChatComponentText(footer != null ? footer : ""));
-        } catch (Exception e) {
-            e.printStackTrace();
+        if (TAB_FOOTER_FIELD != null) {
+            try {
+                TAB_FOOTER_FIELD.set(packet, new ChatComponentText(footer != null ? footer : ""));
+            } catch (IllegalAccessException e) {
+                e.printStackTrace();
+            }
         }
         sendPacket(player, packet);
     }
@@ -144,5 +159,29 @@ public final class NMSUtils {
         nms.c(tag);
         tag.setInt("NoAI", noAI ? 1 : 0);
         nms.f(tag);
+    }
+
+    public static org.bukkit.inventory.ItemStack setItemNbtString(org.bukkit.inventory.ItemStack item, String key, String value) {
+        if (item == null || item.getType() == Material.AIR || key == null) return item;
+        ItemStack nms = CraftItemStack.asNMSCopy(item);
+        if (nms == null) return item;
+
+        NBTTagCompound tag = nms.hasTag() ? nms.getTag() : new NBTTagCompound();
+        if (value == null) {
+            tag.remove(key);
+        } else {
+            tag.setString(key, value);
+        }
+        nms.setTag(tag);
+        return CraftItemStack.asBukkitCopy(nms);
+    }
+
+    public static String getItemNbtString(org.bukkit.inventory.ItemStack item, String key) {
+        if (item == null || item.getType() == Material.AIR || key == null) return null;
+        ItemStack nms = CraftItemStack.asNMSCopy(item);
+        if (nms == null || !nms.hasTag()) return null;
+
+        NBTTagCompound tag = nms.getTag();
+        return tag.hasKey(key) ? tag.getString(key) : null;
     }
 }

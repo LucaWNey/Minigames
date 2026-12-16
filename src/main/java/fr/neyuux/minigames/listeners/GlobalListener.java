@@ -54,7 +54,7 @@ public class GlobalListener extends GameListener {
             }
         } else if (this.gameManager.getGameClass() != null) {
             GamePlayer gamePlayer = this.gameManager.getGameClass().createPlayer(player);
-            this.gameManager.getPlayers().add(gamePlayer);
+            this.gameManager.addPlayer(gamePlayer);
 
             if (this.gameManager.getCurrentState() == GameState.PLAYING
                     || this.gameManager.getCurrentState() == GameState.FINISHED) {
@@ -89,7 +89,7 @@ public class GlobalListener extends GameListener {
                         this.gameManager.getTeamManager().removeTeam(team);
                     }
                 }
-                this.gameManager.getPlayers().remove(gp);
+                this.gameManager.removePlayer(gp);
             });
         }
     }
@@ -130,21 +130,37 @@ public class GlobalListener extends GameListener {
     public void onPvP(EntityDamageByEntityEvent ev) {
         if (!(ev.getEntity() instanceof Player)) return;
 
-        Player attacker = null;
-        if (ev.getDamager() instanceof Player) {
-            attacker = (Player) ev.getDamager();
-        } else if (ev.getDamager() instanceof Projectile) {
-            ProjectileSource shooter = ((Projectile) ev.getDamager()).getShooter();
-            if (shooter instanceof Player) {
-                attacker = (Player) shooter;
-            }
-        }
+        Player attacker = resolveAttackerPlayer(ev.getDamager());
 
         if (attacker == null || attacker.equals(ev.getEntity())) return;
 
         if (!isPlaying() || !this.gameManager.getGameClass().canPvP()) {
             ev.setCancelled(true);
         }
+    }
+
+    /** Résout le joueur à l'origine d'un dégât (coup direct ou projectile tiré par un joueur). */
+    public static @javax.annotation.Nullable Player resolveAttackerPlayer(Entity damager) {
+        if (damager instanceof Player) return (Player) damager;
+        if (damager instanceof Projectile) {
+            ProjectileSource shooter = ((Projectile) damager).getShooter();
+            if (shooter instanceof Player) return (Player) shooter;
+        }
+        return null;
+    }
+
+    /**
+     * Enregistre l'historique des coups PvP (même si un jeu annule ensuite le coup fatal).
+     * Ignoré si le PvP est désactivé par le jeu.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onRecordPvP(EntityDamageByEntityEvent ev) {
+        if (!(ev.getEntity() instanceof Player) || !isPlaying() || !this.gameManager.getGameClass().canPvP()) return;
+        Player attacker = resolveAttackerPlayer(ev.getDamager());
+        Player victim = (Player) ev.getEntity();
+        if (attacker == null || attacker.equals(victim)) return;
+        this.gameManager.getPlayer(victim).ifPresent(v ->
+                this.gameManager.getPlayer(attacker).ifPresent(v::recordDamager));
     }
 
     @EventHandler(priority = EventPriority.LOW)

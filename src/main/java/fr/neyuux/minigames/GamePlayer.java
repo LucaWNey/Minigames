@@ -10,9 +10,8 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 
 import javax.annotation.Nullable;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Getter
 @Setter
@@ -26,6 +25,12 @@ public abstract class GamePlayer {
     private final List<String> waitingMessages = new ArrayList<>();
     private boolean spectator;
     private boolean op;
+
+    @ToString.Exclude
+    @Getter(lombok.AccessLevel.NONE)
+    @Setter(lombok.AccessLevel.NONE)
+    private final Map<UUID, Long> lastDamagers = new HashMap<>();
+    private static final long MAX_DAMAGE_HISTORY_MS = 60_000L;
 
     @Nullable
     private GameTeam team;
@@ -76,5 +81,51 @@ public abstract class GamePlayer {
             player.sendMessage(message);
         else
             this.waitingMessages.add(message);
+    }
+
+    public void recordDamager(@Nullable UUID damager) {
+        if (damager == null || damager.equals(this.playerUuid)) return;
+        long now = System.currentTimeMillis();
+        this.lastDamagers.values().removeIf(t -> now - t > MAX_DAMAGE_HISTORY_MS);
+        this.lastDamagers.put(damager, now);
+    }
+
+    public void recordDamager(GamePlayer damager) {
+        this.recordDamager(damager.getPlayerUuid());
+    }
+
+    public void clearDamagers() {
+        this.lastDamagers.clear();
+    }
+
+    /** UUID des joueurs ayant frappé ce joueur durant les X dernières secondes, du plus récent au plus ancien. */
+    public List<UUID> getRecentDamagerUuids(double seconds) {
+        long cutoff = System.currentTimeMillis() - (long) (seconds * 1000);
+        return this.lastDamagers.entrySet().stream()
+                .filter(e -> e.getValue() >= cutoff)
+                .sorted((a, b) -> Long.compare(b.getValue(), a.getValue()))
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toList());
+    }
+
+    public List<GamePlayer> getRecentDamagers(double seconds) {
+        return this.getRecentDamagerUuids(seconds).stream()
+                .map(u -> Plugin.getInstance().getGameManager().getPlayer(u).orElse(null))
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+    }
+
+    public <T extends GamePlayer> List<T> getRecentDamagers(double seconds, Class<T> type) {
+        return this.getRecentDamagers(seconds).stream()
+                .filter(type::isInstance).map(type::cast)
+                .collect(Collectors.toList());
+    }
+
+    public Optional<GamePlayer> getLastDamager(double seconds) {
+        return this.getRecentDamagers(seconds).stream().findFirst();
+    }
+
+    public <T extends GamePlayer> Optional<T> getLastDamager(double seconds, Class<T> type) {
+        return this.getRecentDamagers(seconds, type).stream().findFirst();
     }
 }

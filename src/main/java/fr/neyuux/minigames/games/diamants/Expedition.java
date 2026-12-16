@@ -3,6 +3,8 @@ package fr.neyuux.minigames.games.diamants;
 import fr.neyuux.minigames.ActionBarManager;
 import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.Plugin;
+import fr.neyuux.minigames.GamePlayer;
+import fr.neyuux.minigames.listeners.GlobalListener;
 import fr.neyuux.minigames.games.diamants.cards.Card;
 import fr.neyuux.minigames.games.diamants.cards.DangerCard;
 import fr.neyuux.minigames.games.diamants.cards.DiamondsCard;
@@ -57,7 +59,7 @@ public class Expedition {
     public static final int CONTINUE_SLOT = 3;
     public static final int LEAVE_SLOT = 5;
 
-    private static final long PVP_PUSH_WINDOW_MS = 4000L;
+    private static final double PVP_PUSH_WINDOW_SECONDS = 4.0;
 
     private final DiamantsGame game;
     @Getter private final int expeditionNumber;
@@ -77,8 +79,6 @@ public class Expedition {
     private final Map<Location, BlockState> savedRevelationBlocks = new LinkedHashMap<>();
     private Runnable skipRevelationAction = null;
 
-    private final Map<UUID, Long> lastPvpHitTime = new HashMap<>();
-    private final Map<UUID, UUID> lastPvpAttacker = new HashMap<>();
 
     @Getter
     private final DChestManager chestManager = new DChestManager();
@@ -123,8 +123,7 @@ public class Expedition {
         this.chestManager.clear();
         game.getTrapManager().cleanupCurrentTrap();
         clearChoiceItems();
-        this.lastPvpHitTime.clear();
-        this.lastPvpAttacker.clear();
+        this.players.forEach(GamePlayer::clearDamagers);
         abm.removeGlobal(TIMER_BAR_KEY);
         Bukkit.getOnlinePlayers().forEach(p -> abm.removePlayer(p, CHOICE_BAR_KEY));
         showAllPlayers();
@@ -189,8 +188,7 @@ public class Expedition {
         }
 
         game.getTrapManager().cleanupCurrentTrap();
-        this.lastPvpHitTime.clear();
-        this.lastPvpAttacker.clear();
+        this.players.forEach(GamePlayer::clearDamagers);
 
         Card drawnCard = game.getDeck().draw();
         if (drawnCard == null) {
@@ -612,12 +610,6 @@ public class Expedition {
         Bukkit.broadcastMessage(Plugin.getPrefix() + names + " §7" + (leaving.size() > 1 ? "rentrent" : "rentre") + " au campement !");
     }
 
-    public void recordPvpHit(DPlayer victim, DPlayer attacker) {
-        if (victim == null || attacker == null) return;
-        this.lastPvpAttacker.put(victim.getPlayerUuid(), attacker.getPlayerUuid());
-        this.lastPvpHitTime.put(victim.getPlayerUuid(), System.currentTimeMillis());
-    }
-
     public void eliminatePlayer(DPlayer dp) {
         eliminatePlayer(dp, null);
     }
@@ -631,13 +623,11 @@ public class Expedition {
             Title.quick("§c§lÉliminé !", "§7Tu perds ta poche...").send(p);
         }
 
-        Player killerPlayer = null;
-        if (killer instanceof Player) {
-            killerPlayer = (Player) killer;
-        } else if (killer instanceof Projectile) {
-            ProjectileSource shooter = ((Projectile) killer).getShooter();
-            if (shooter instanceof Player) {
-                killerPlayer = (Player) shooter;
+        Player killerPlayer = killer == null ? null : GlobalListener.resolveAttackerPlayer(killer);
+        DPlayer pusher = null;
+        if (killer == null) {
+            for (DPlayer candidate : dp.getRecentDamagers(PVP_PUSH_WINDOW_SECONDS, DPlayer.class)) {
+                if (game.hasParticipant(candidate)) { pusher = candidate; break; }
             }
         }
 
@@ -648,12 +638,7 @@ public class Expedition {
             DPlayer killerDp = game.getDPlayer(killerPlayer);
             String killerColor = (killerDp != null && killerDp.getTeamColor() != null) ? killerDp.getTeamColor() : "§c";
             deathMsg = victimColor + dp.getName() + " §ca été éliminé par " + killerColor + killerPlayer.getName() + " §c!";
-        } else if (killer == null && isRecentPvpHit(dp.getPlayerUuid())) {
-            UUID attackerUuid = this.lastPvpAttacker.get(dp.getPlayerUuid());
-            DPlayer pusher = game.getPlayers().stream()
-                    .filter(candidate -> candidate.getPlayerUuid().equals(attackerUuid))
-                    .findFirst()
-                    .orElse(null);
+        } else if (pusher != null) {
             String pusherName = (pusher != null)
                     ? (pusher.getTeamColor() != null ? pusher.getTeamColor() : "§c") + pusher.getName()
                     : "§cun explorateur";
@@ -674,12 +659,8 @@ public class Expedition {
         }
     }
 
-    private boolean isRecentPvpHit(UUID victimUuid) {
-        Long hitTime = this.lastPvpHitTime.get(victimUuid);
-        return hitTime != null && (System.currentTimeMillis() - hitTime) <= PVP_PUSH_WINDOW_MS;
-    }
-
     public void setTempSpectator(DPlayer dp) {
+        dp.clearDamagers();
         dp.setTempSpectator(true);
         dp.setReady(false);
 

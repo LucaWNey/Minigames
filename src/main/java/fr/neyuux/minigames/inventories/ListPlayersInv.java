@@ -55,7 +55,7 @@ public class ListPlayersInv implements InventoryProvider {
         }
 
         GameManager gm = Plugin.getInstance().getGameManager();
-        List<GamePlayer> players = gm.getPlayers();
+        java.util.Collection<GamePlayer> players = gm.getPlayers();
 
         int row = 1;
         int col = 2;

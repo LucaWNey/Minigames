@@ -109,7 +109,7 @@ public class Diamants extends GameClass implements Teams {
         }
 
         DPlayer dPlayer = (DPlayer) gamePlayer;
-        boolean isGameSpec = dPlayer.isSpectator() || !currentGame.getPlayers().contains(dPlayer);
+        boolean isGameSpec = dPlayer.isSpectator() || !currentGame.hasParticipant(dPlayer);
 
         if (gameManager.getCurrentState() == GameState.FINISHED) {
             List<String> lines = new ArrayList<>();
@@ -230,7 +230,7 @@ public class Diamants extends GameClass implements Teams {
 
     @Override
     public void onPlayerReconnect(GamePlayer gamePlayer) {
-        if (currentGame == null || !(gamePlayer instanceof DPlayer) || !currentGame.getPlayers().contains(gamePlayer)) {
+        if (currentGame == null || !(gamePlayer instanceof DPlayer) || !currentGame.hasParticipant(gamePlayer)) {
             gamePlayer.setSpectator(true);
             gameManager.processSpectator(gamePlayer);
             return;

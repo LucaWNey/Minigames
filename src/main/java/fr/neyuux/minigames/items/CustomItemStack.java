@@ -3,15 +3,12 @@ package fr.neyuux.minigames.items;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
-import fr.neyuux.minigames.GameListener;
+import fr.neyuux.minigames.utils.NMSUtils;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.HumanEntity;
-import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
-import org.bukkit.event.EventHandler;
 import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
@@ -20,34 +17,38 @@ import org.bukkit.inventory.meta.SkullMeta;
 
 import java.lang.reflect.Field;
 import java.util.*;
+import java.util.function.BiConsumer;
 
-public class CustomItemStack extends GameListener {
+public class CustomItemStack {
 
-    private static final List<CustomItemStack> USE_LIST = new ArrayList<>();
+    public static final String NBT_ITEM_ID_KEY = "mg_custom_item_id";
+    private static volatile Field skullProfileField;
 
-
-    private final ItemStack item;
+    private ItemStack item;
     private boolean usable;
+    private String customId;
+    private BiConsumer<HumanEntity, Event> useAction;
 
     public CustomItemStack(Material m) {
-        item = new ItemStack(m);
+        this.item = new ItemStack(m);
     }
 
     public CustomItemStack(Material m, int amount) {
-        item = new ItemStack(m, amount);
+        this.item = new ItemStack(m, amount);
     }
 
     public CustomItemStack(Material m, int amount, byte data) {
-        item = new ItemStack(m, amount, data);
+        this.item = new ItemStack(m, amount, data);
     }
 
     public CustomItemStack(Material m, int amount, String string) {
-        item = new ItemStack(m, amount);
+        this.item = new ItemStack(m, amount);
         this.setDisplayName(string);
     }
 
     public CustomItemStack(ItemStack i) {
-        item = new ItemStack(i);
+        this.item = new ItemStack(i);
+        this.customId = NMSUtils.getItemNbtString(this.item, NBT_ITEM_ID_KEY);
     }
 
     public CustomItemStack putAmount(int amount) {
@@ -145,7 +146,37 @@ public class CustomItemStack extends GameListener {
         return this;
     }
 
+    public CustomItemStack setCustomId(String customId) {
+        this.customId = customId;
+        return this;
+    }
+
+    public String getCustomId() {
+        return this.customId;
+    }
+
+    public CustomItemStack setNbtTag(String key, String value) {
+        this.item = NMSUtils.setItemNbtString(this.item, key, value);
+        return this;
+    }
+
     public CustomItemStack setUsable() {
+        this.usable = true;
+        if (this.customId == null && getClass() != CustomItemStack.class) {
+            this.customId = getClass().getName();
+        }
+        return this;
+    }
+
+    public CustomItemStack setUsable(String customId) {
+        this.customId = customId;
+        this.usable = true;
+        return this;
+    }
+
+    public CustomItemStack setUsable(String customId, BiConsumer<HumanEntity, Event> action) {
+        this.customId = customId;
+        this.useAction = action;
         this.usable = true;
         return this;
     }
@@ -162,12 +193,13 @@ public class CustomItemStack extends GameListener {
         PropertyMap propertyMap = profile.getProperties();
         propertyMap.put("textures", new Property("textures", texture));
         SkullMeta skullMeta = (SkullMeta) item.getItemMeta();
-        Class<?> c_skullMeta = skullMeta.getClass();
         try {
-            Field f_profile = c_skullMeta.getDeclaredField("profile");
-            f_profile.setAccessible(true);
-            f_profile.set(skullMeta, profile);
-            f_profile.setAccessible(false);
+            if (skullProfileField == null) {
+                Field fProfile = skullMeta.getClass().getDeclaredField("profile");
+                fProfile.setAccessible(true);
+                skullProfileField = fProfile;
+            }
+            skullProfileField.set(skullMeta, profile);
             item.setItemMeta(skullMeta);
             return this;
         } catch (Exception e) {
@@ -177,23 +209,25 @@ public class CustomItemStack extends GameListener {
     }
 
     public boolean isUnbreakable() {
-        return item.getItemMeta().spigot().isUnbreakable();
+        return item.hasItemMeta() && item.getItemMeta().spigot().isUnbreakable();
     }
 
     public String getDisplayName() {
-        return item.getItemMeta().getDisplayName();
+        return item.hasItemMeta() ? item.getItemMeta().getDisplayName() : null;
     }
 
     public List<String> getLore() {
-        return item.getItemMeta().getLore();
+        return item.hasItemMeta() ? item.getItemMeta().getLore() : null;
     }
 
     public CustomItemStack setLore(String... lore) {
         return this.setLore(Arrays.asList(lore));
     }
 
+    @Override
     public CustomItemStack clone() {
-        return new CustomItemStack(item);
+        return new CustomItemStack(item)
+                .setCustomId(this.customId);
     }
 
     public void use(HumanEntity player, Event event) {
@@ -201,10 +235,13 @@ public class CustomItemStack extends GameListener {
             ((InventoryClickEvent) event).setCancelled(true);
     }
 
-
     @SuppressWarnings("deprecation")
     public boolean isCustomSimilar(ItemStack stack) {
         if (stack == null) return false;
+        if (this.customId != null) {
+            String otherId = NMSUtils.getItemNbtString(stack, NBT_ITEM_ID_KEY);
+            return this.customId.equals(otherId);
+        }
         if (stack == item) return true;
         if (item.getTypeId() != stack.getTypeId() || item.getDurability() != stack.getDurability()) return false;
         if (item.hasItemMeta() != stack.hasItemMeta()) return false;
@@ -216,14 +253,21 @@ public class CustomItemStack extends GameListener {
                 && Objects.equals(m1.getLore(), m2.getLore());
     }
 
-
     public ItemStack build() {
-        if (usable && USE_LIST.stream().noneMatch(customItemStack -> customItemStack.isCustomSimilar(item)))
-            USE_LIST.add(this);
+        if (this.usable) {
+            if (this.customId == null || this.customId.isEmpty()) {
+                this.customId = (getClass() != CustomItemStack.class)
+                        ? getClass().getName()
+                        : "custom_" + Objects.hash(item.getType(), item.getDurability(), getDisplayName(), getLore());
+            }
+            this.item = NMSUtils.setItemNbtString(this.item, NBT_ITEM_ID_KEY, this.customId);
+            CustomItemListener.registerHandler(this.customId, this.useAction != null ? this.useAction : this::use);
+        } else if (this.customId != null && !this.customId.isEmpty()) {
+            this.item = NMSUtils.setItemNbtString(this.item, NBT_ITEM_ID_KEY, this.customId);
+        }
 
-        return item;
+        return this.item;
     }
-
 
     public static int getSlot(Inventory inv, CustomItemStack customItemStack) {
         int slot = -1;
@@ -236,45 +280,14 @@ public class CustomItemStack extends GameListener {
         return slot;
     }
 
-
-    @EventHandler
-    public void onInteract(PlayerInteractEvent event) {
-        Player player = event.getPlayer();
-        ItemStack item = event.getItem();
-
-        if (item == null) return;
-
-        try {
-            for (CustomItemStack customitem : CustomItemStack.getItemList())
-                if (customitem.isCustomSimilar(item)) {
-                    event.setCancelled(true);
-                    customitem.use(player, event);
-                    return;
-                }
-        } catch (ConcurrentModificationException ignored) {
-
+    public static int getSlot(Inventory inv, String customId) {
+        if (inv == null || customId == null) return -1;
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack item = inv.getItem(i);
+            if (item != null && customId.equals(NMSUtils.getItemNbtString(item, NBT_ITEM_ID_KEY))) {
+                return i;
+            }
         }
-    }
-
-    @EventHandler
-    public void onClickInv(InventoryClickEvent event) {
-        HumanEntity human = event.getWhoClicked();
-        ItemStack item = event.getCurrentItem();
-
-        if (item == null) return;
-
-        try {
-            for (CustomItemStack customitem : CustomItemStack.getItemList())
-                if (customitem.isCustomSimilar(item)) {
-                    event.setCancelled(true);
-                    customitem.use(human, event);
-                    return;
-                }
-        } catch (ConcurrentModificationException ignored) {}
-    }
-
-
-    public static List<CustomItemStack> getItemList() {
-        return USE_LIST;
+        return -1;
     }
 }

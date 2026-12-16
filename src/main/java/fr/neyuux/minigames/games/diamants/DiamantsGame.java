@@ -25,13 +25,15 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Getter
 public class DiamantsGame {
 
     private final Diamants diamants;
-    private final List<DPlayer> players;
+    @lombok.Getter(lombok.AccessLevel.NONE)
+    private final Map<UUID, DPlayer> playersByUuid = new LinkedHashMap<>();
     private final Deck deck;
     private final DRoomManager roomManager;
     private final DTrapManager trapManager;
@@ -46,10 +48,10 @@ public class DiamantsGame {
 
     public DiamantsGame(Diamants diamants) {
         this.diamants = diamants;
-        this.players = Plugin.getInstance().getGameManager().getPlayingPlayers().stream()
+        Plugin.getInstance().getGameManager().getPlayingPlayers().stream()
                 .filter(GamePlayer::isOnline)
                 .map(gamePlayer -> (DPlayer) gamePlayer)
-                .collect(Collectors.toList());
+                .forEach(dp -> this.playersByUuid.put(dp.getPlayerUuid(), dp));
         this.deck = new Deck();
         this.roomManager = new DRoomManager();
         this.trapManager = new DTrapManager();
@@ -62,7 +64,7 @@ public class DiamantsGame {
         currentExpeditionNumber = 0;
 
         TeamManager teamManager = Plugin.getInstance().getGameManager().getTeamManager();
-        for (DPlayer player : players) {
+        for (DPlayer player : playersByUuid.values()) {
             player.resetForNewGame();
             if (player.getTeam() == null) {
                 GameTeam team = teamManager.createTeam();
@@ -79,7 +81,7 @@ public class DiamantsGame {
 
     public void removeParticipant(DPlayer dp) {
         if (dp == null) return;
-        this.players.remove(dp);
+        this.playersByUuid.remove(dp.getPlayerUuid());
         dp.setTempSpectator(false);
         if (dp.getTeam() != null) {
             GameTeam team = dp.getTeam();
@@ -94,7 +96,7 @@ public class DiamantsGame {
     }
 
     private void purgeOfflineParticipants(boolean broadcastElimination) {
-        for (DPlayer dp : new ArrayList<>(this.players)) {
+        for (DPlayer dp : new ArrayList<>(this.playersByUuid.values())) {
             if (!dp.isOnline()) {
                 String name = dp.getName();
                 String color = dp.getTeamColor() != null ? dp.getTeamColor() : "§c";
@@ -115,7 +117,7 @@ public class DiamantsGame {
             return;
         }
 
-        List<DPlayer> activePlayers = players.stream()
+        List<DPlayer> activePlayers = playersByUuid.values().stream()
                 .filter(p -> !p.isSpectator() && p.getPlayer() != null && p.getPlayer().isOnline())
                 .collect(Collectors.toList());
 
@@ -226,7 +228,7 @@ public class DiamantsGame {
         // Calcul du classement groupé par score décroissant
         this.finalRanking.clear();
         TreeMap<Integer, List<DPlayer>> grouped = new TreeMap<>(Collections.reverseOrder());
-        for (DPlayer dp : players) {
+        for (DPlayer dp : playersByUuid.values()) {
             grouped.computeIfAbsent(dp.getChestDiamonds(), k -> new ArrayList<>()).add(dp);
         }
         this.finalRanking.addAll(grouped.values());
@@ -246,7 +248,7 @@ public class DiamantsGame {
         for (Player p : Bukkit.getOnlinePlayers()) {
             Optional<GamePlayer> optGp = Plugin.getInstance().getGameManager().getPlayer(p);
             boolean isGameSpec = optGp.map(GamePlayer::isSpectator).orElse(true)
-                    || !this.players.contains(optGp.orElse(null));
+                    || !optGp.filter(gp -> this.playersByUuid.containsKey(gp.getPlayerUuid())).isPresent();
 
             if (p.getGameMode() == GameMode.SPECTATOR && p.getSpectatorTarget() != null) {
                 p.setSpectatorTarget(null);
@@ -419,9 +421,18 @@ public class DiamantsGame {
     }
 
     public DPlayer getDPlayer(Player player) {
-        return players.stream()
-                .filter(p -> p.getPlayerUuid().equals(player.getUniqueId()))
-                .findFirst()
-                .orElse(null);
+        return this.playersByUuid.get(player.getUniqueId());
+    }
+
+    public DPlayer getDPlayer(UUID uuid) {
+        return this.playersByUuid.get(uuid);
+    }
+
+    public boolean hasParticipant(@javax.annotation.Nullable GamePlayer gp) {
+        return gp != null && this.playersByUuid.containsKey(gp.getPlayerUuid());
+    }
+
+    public Collection<DPlayer> getPlayers() {
+        return Collections.unmodifiableCollection(this.playersByUuid.values());
     }
 }

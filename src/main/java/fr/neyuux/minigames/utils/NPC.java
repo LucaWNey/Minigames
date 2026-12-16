@@ -14,9 +14,12 @@ import org.bukkit.craftbukkit.v1_8_R3.inventory.CraftItemStack;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public class NPC {
@@ -31,6 +34,7 @@ public class NPC {
     @Getter
     private Location location;
     private final Map<Integer, net.minecraft.server.v1_8_R3.ItemStack> equipment = new HashMap<>();
+    private final Set<BukkitTask> pendingTasks = new HashSet<>();
     private boolean spawned = false;
 
     public NPC(String name, Location spawnLocation) {
@@ -79,15 +83,16 @@ public class NPC {
         }
 
         // Retire le NPC du Tab après 1s tout en le gardant visible
-        new BukkitRunnable() {
+        this.pendingTasks.add(new BukkitRunnable() {
             @Override
             public void run() {
+                pendingTasks.removeIf(t -> t.getTaskId() == this.getTaskId());
                 if (!spawned) return;
                 NMSUtils.broadcastPacket(new PacketPlayOutPlayerInfo(
                         PacketPlayOutPlayerInfo.EnumPlayerInfoAction.REMOVE_PLAYER, handle
                 ));
             }
-        }.runTaskLater(Plugin.getInstance(), 20L);
+        }.runTaskLater(Plugin.getInstance(), 20L));
 
         return this;
     }
@@ -137,18 +142,26 @@ public class NPC {
             ));
         }
 
-        new BukkitRunnable() {
+        this.pendingTasks.add(new BukkitRunnable() {
             @Override
             public void run() {
+                pendingTasks.removeIf(t -> t.getTaskId() == this.getTaskId());
                 if (!spawned || !player.isOnline()) return;
                 NMSUtils.sendPacket(player, new PacketPlayOutPlayerInfo(
                         PacketPlayOutPlayerInfo.EnumPlayerInfoAction.REMOVE_PLAYER, handle
                 ));
             }
-        }.runTaskLater(Plugin.getInstance(), 20L);
+        }.runTaskLater(Plugin.getInstance(), 20L));
     }
 
     public void destroy() {
+        for (BukkitTask task : this.pendingTasks) {
+            if (task != null) {
+                task.cancel();
+            }
+        }
+        this.pendingTasks.clear();
+
         if (!this.spawned) return;
         this.spawned = false;
 

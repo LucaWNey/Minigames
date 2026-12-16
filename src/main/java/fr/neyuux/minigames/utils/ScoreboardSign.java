@@ -13,6 +13,28 @@ import java.util.List;
  */
 public class ScoreboardSign {
 
+    private static final Field OBJ_NAME = getDeclaredField(PacketPlayOutScoreboardObjective.class, "a");
+    private static final Field OBJ_DISPLAY = getDeclaredField(PacketPlayOutScoreboardObjective.class, "b");
+    private static final Field OBJ_CRITERIA = getDeclaredField(PacketPlayOutScoreboardObjective.class, "c");
+    private static final Field OBJ_MODE = getDeclaredField(PacketPlayOutScoreboardObjective.class, "d");
+
+    private static final Field DISP_SLOT = getDeclaredField(PacketPlayOutScoreboardDisplayObjective.class, "a");
+    private static final Field DISP_NAME = getDeclaredField(PacketPlayOutScoreboardDisplayObjective.class, "b");
+
+    private static final Field SCORE_OBJ = getDeclaredField(PacketPlayOutScoreboardScore.class, "b");
+    private static final Field SCORE_VALUE = getDeclaredField(PacketPlayOutScoreboardScore.class, "c");
+    private static final Field SCORE_ACTION = getDeclaredField(PacketPlayOutScoreboardScore.class, "d");
+
+    private static final Field TEAM_NAME = getDeclaredField(PacketPlayOutScoreboardTeam.class, "a");
+    private static final Field TEAM_DISPLAY = getDeclaredField(PacketPlayOutScoreboardTeam.class, "b");
+    private static final Field TEAM_PREFIX = getDeclaredField(PacketPlayOutScoreboardTeam.class, "c");
+    private static final Field TEAM_SUFFIX = getDeclaredField(PacketPlayOutScoreboardTeam.class, "d");
+    private static final Field TEAM_NAMETAG = getDeclaredField(PacketPlayOutScoreboardTeam.class, "e");
+    private static final Field TEAM_COLOR = getDeclaredField(PacketPlayOutScoreboardTeam.class, "f");
+    private static final Field TEAM_PLAYERS = getDeclaredField(PacketPlayOutScoreboardTeam.class, "g");
+    private static final Field TEAM_MODE = getDeclaredField(PacketPlayOutScoreboardTeam.class, "h");
+    private static final Field TEAM_FRIENDLY = getDeclaredField(PacketPlayOutScoreboardTeam.class, "i");
+
     private boolean created = false;
     private final VirtualTeam[] lines = new VirtualTeam[15];
     private final Player player;
@@ -130,28 +152,28 @@ public class ScoreboardSign {
 
     private PacketPlayOutScoreboardObjective createObjectivePacket(int mode, String displayName) {
         PacketPlayOutScoreboardObjective packet = new PacketPlayOutScoreboardObjective();
-        setField(packet, "a", player.getName());
-        setField(packet, "d", mode);
+        setFieldValue(OBJ_NAME, packet, player.getName());
+        setFieldValue(OBJ_MODE, packet, mode);
 
         if (mode == 0 || mode == 2) {
-            setField(packet, "b", displayName);
-            setField(packet, "c", IScoreboardCriteria.EnumScoreboardHealthDisplay.INTEGER);
+            setFieldValue(OBJ_DISPLAY, packet, displayName);
+            setFieldValue(OBJ_CRITERIA, packet, IScoreboardCriteria.EnumScoreboardHealthDisplay.INTEGER);
         }
         return packet;
     }
 
     private PacketPlayOutScoreboardDisplayObjective setObjectiveSlot() {
         PacketPlayOutScoreboardDisplayObjective packet = new PacketPlayOutScoreboardDisplayObjective();
-        setField(packet, "a", 1);
-        setField(packet, "b", player.getName());
+        setFieldValue(DISP_SLOT, packet, 1);
+        setFieldValue(DISP_NAME, packet, player.getName());
         return packet;
     }
 
     private PacketPlayOutScoreboardScore sendScore(String line, int score) {
         PacketPlayOutScoreboardScore packet = new PacketPlayOutScoreboardScore(line);
-        setField(packet, "b", player.getName());
-        setField(packet, "c", score);
-        setField(packet, "d", PacketPlayOutScoreboardScore.EnumScoreboardAction.CHANGE);
+        setFieldValue(SCORE_OBJ, packet, player.getName());
+        setFieldValue(SCORE_VALUE, packet, score);
+        setFieldValue(SCORE_ACTION, packet, PacketPlayOutScoreboardScore.EnumScoreboardAction.CHANGE);
         return packet;
     }
 
@@ -262,21 +284,21 @@ public class ScoreboardSign {
 
         private PacketPlayOutScoreboardTeam createPacket(int mode) {
             PacketPlayOutScoreboardTeam packet = new PacketPlayOutScoreboardTeam();
-            setField(packet, "a", name);
-            setField(packet, "h", mode);
-            setField(packet, "b", "");
-            setField(packet, "c", prefix);
-            setField(packet, "d", suffix);
-            setField(packet, "i", 0);
-            setField(packet, "e", "always");
-            setField(packet, "f", 0);
+            setFieldValue(TEAM_NAME, packet, name);
+            setFieldValue(TEAM_MODE, packet, mode);
+            setFieldValue(TEAM_DISPLAY, packet, "");
+            setFieldValue(TEAM_PREFIX, packet, prefix);
+            setFieldValue(TEAM_SUFFIX, packet, suffix);
+            setFieldValue(TEAM_FRIENDLY, packet, 0);
+            setFieldValue(TEAM_NAMETAG, packet, "always");
+            setFieldValue(TEAM_COLOR, packet, 0);
             return packet;
         }
 
         public PacketPlayOutScoreboardTeam removeTeam() {
             PacketPlayOutScoreboardTeam packet = new PacketPlayOutScoreboardTeam();
-            setField(packet, "a", name);
-            setField(packet, "h", 1);
+            setFieldValue(TEAM_NAME, packet, name);
+            setFieldValue(TEAM_MODE, packet, 1);
             first = true;
             return packet;
         }
@@ -311,26 +333,32 @@ public class ScoreboardSign {
         @SuppressWarnings("unchecked")
         public PacketPlayOutScoreboardTeam addOrRemovePlayer(int mode, String playerName) {
             PacketPlayOutScoreboardTeam packet = new PacketPlayOutScoreboardTeam();
-            setField(packet, "a", name);
-            setField(packet, "h", mode);
+            setFieldValue(TEAM_NAME, packet, name);
+            setFieldValue(TEAM_MODE, packet, mode);
 
             try {
-                Field f = packet.getClass().getDeclaredField("g");
-                f.setAccessible(true);
-                ((List<String>) f.get(packet)).add(playerName);
-            } catch (NoSuchFieldException | IllegalAccessException e) {
+                ((List<String>) TEAM_PLAYERS.get(packet)).add(playerName);
+            } catch (IllegalAccessException e) {
                 e.printStackTrace();
             }
             return packet;
         }
     }
 
-    private static void setField(Object edit, String fieldName, Object value) {
+    private static Field getDeclaredField(Class<?> clazz, String name) {
         try {
-            Field field = edit.getClass().getDeclaredField(fieldName);
-            field.setAccessible(true);
+            Field f = clazz.getDeclaredField(name);
+            f.setAccessible(true);
+            return f;
+        } catch (NoSuchFieldException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
+    private static void setFieldValue(Field field, Object edit, Object value) {
+        try {
             field.set(edit, value);
-        } catch (NoSuchFieldException | IllegalAccessException e) {
+        } catch (IllegalAccessException e) {
             e.printStackTrace();
         }
     }

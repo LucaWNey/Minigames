@@ -75,7 +75,6 @@ public class DiamantsListener extends GameListener {
                     event.setCancelled(true);
                     return;
                 }
-                expedition.recordPvpHit(dPlayer, attackerDp);
             }
         }
 
@@ -239,7 +238,7 @@ public class DiamantsListener extends GameListener {
         if (Plugin.getInstance().getGameManager().getCurrentState() != GameState.PLAYING) return;
 
         DPlayer dPlayer = game.getDPlayer(event.getPlayer());
-        if (dPlayer != null && game.getPlayers().contains(dPlayer)) {
+        if (dPlayer != null && game.hasParticipant(dPlayer)) {
             Expedition expedition = game.getCurrentExpedition();
             if (expedition == null || expedition.getPhase() != Expedition.ExpeditionPhase.REVELATION) {
                 dPlayer.losePocketDiamonds();

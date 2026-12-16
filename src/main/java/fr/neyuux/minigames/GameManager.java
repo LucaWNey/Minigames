@@ -39,7 +39,8 @@ public class GameManager {
     @Nullable
     private GameClass gameClass;
 
-    private final List<GamePlayer> players = new ArrayList<>();
+    @lombok.Getter(lombok.AccessLevel.NONE)
+    private final Map<UUID, GamePlayer> playersByUuid = new LinkedHashMap<>();
     private final Set<GameListener> activeListeners = new HashSet<>();
     private final TeamManager teamManager = new TeamManager(this);
 
@@ -58,7 +59,7 @@ public class GameManager {
         Plugin.getInstance().getChatManager().clearTeamChats();
 
         this.teamManager.clearTeams();
-        this.players.clear();
+        this.playersByUuid.clear();
         GameTeamColor.resetNext();
 
         this.gameClass = null;
@@ -82,7 +83,7 @@ public class GameManager {
             this.gameClass = game.getClazz().newInstance();
             this.currentGame = gameClass.getGameEnum();
             this.currentState = GameState.WAITING;
-            this.players.clear();
+            this.playersByUuid.clear();
 
             Set<GameListener> listeners = this.gameClass.getListeners();
             if (listeners != null) {
@@ -95,7 +96,7 @@ public class GameManager {
 
             Bukkit.getOnlinePlayers().forEach(player -> {
                 GamePlayer gamePlayer = this.gameClass.createPlayer(player);
-                this.players.add(gamePlayer);
+                this.playersByUuid.put(gamePlayer.getPlayerUuid(), gamePlayer);
                 this.processPlayer(gamePlayer);
                 Plugin.updateTab(player);
                 Plugin.getInstance().getScoreboardManager().updateBoard(player);
@@ -116,10 +117,10 @@ public class GameManager {
 
         this.startTask = new WaitTask(10, () -> {
                 this.startTask = null;
-                for (GamePlayer gp : new ArrayList<>(this.players)) {
+                for (GamePlayer gp : new ArrayList<>(this.playersByUuid.values())) {
                     if (!gp.isOnline()) {
                         leaveTeamIfSolo(gp);
-                        this.players.remove(gp);
+                        this.playersByUuid.remove(gp.getPlayerUuid());
                     } else if (gp.isSpectator() && gp.getTeam() != null) {
                         leaveTeamIfSolo(gp);
                     }
@@ -173,9 +174,10 @@ public class GameManager {
         GameTeamColor.resetNext();
         this.currentState = GameState.WAITING;
 
-        this.players.removeIf(gp -> !gp.isOnline());
+        this.playersByUuid.values().removeIf(gp -> !gp.isOnline());
 
-        for (GamePlayer gp : this.players) {
+        for (GamePlayer gp : new ArrayList<>(this.playersByUuid.values())) {
+            gp.clearDamagers();
             gp.setTeam(null);
             if (gp.isSpectator()) {
                 this.processSpectator(gp);
@@ -189,10 +191,20 @@ public class GameManager {
         }
     }
 
+    public Collection<GamePlayer> getPlayers() {
+        return Collections.unmodifiableCollection(this.playersByUuid.values());
+    }
+
+    public void addPlayer(GamePlayer gp) {
+        this.playersByUuid.put(gp.getPlayerUuid(), gp);
+    }
+
+    public void removePlayer(GamePlayer gp) {
+        this.playersByUuid.remove(gp.getPlayerUuid());
+    }
+
     public Optional<GamePlayer> getPlayer(UUID uuid) {
-        return this.players.stream()
-                .filter(gamePlayer -> gamePlayer.getPlayerUuid().equals(uuid))
-                .findAny();
+        return Optional.ofNullable(this.playersByUuid.get(uuid));
     }
 
     public Optional<GamePlayer> getPlayer(Player player) {
@@ -200,19 +212,19 @@ public class GameManager {
     }
 
     public Set<GamePlayer> getPlayingPlayers() {
-        return this.players.stream()
+        return this.playersByUuid.values().stream()
                 .filter(gamePlayer -> !gamePlayer.isSpectator())
                 .collect(Collectors.toSet());
     }
 
     public Set<GamePlayer> getSpectators() {
-        return this.players.stream()
+        return this.playersByUuid.values().stream()
                 .filter(GamePlayer::isSpectator)
                 .collect(Collectors.toSet());
     }
 
     public Set<GamePlayer> getOPs() {
-        return this.players.stream()
+        return this.playersByUuid.values().stream()
                 .filter(GamePlayer::isOp)
                 .collect(Collectors.toSet());
     }
@@ -248,7 +260,7 @@ public class GameManager {
 
         player.setGameMode(GameMode.SPECTATOR);
         player.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false), true);
-        player.teleport(this.players.stream()
+        player.teleport(this.playersByUuid.values().stream()
                 .filter(gp -> !gp.isSpectator() && gp.isOnline())
                 .map(gp -> gp.getPlayer().getLocation())
                 .findAny()
