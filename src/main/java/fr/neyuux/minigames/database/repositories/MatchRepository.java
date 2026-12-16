@@ -1,0 +1,192 @@
+package fr.neyuux.minigames.database.repositories;
+
+import fr.neyuux.minigames.database.DatabaseManager;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
+import javax.annotation.Nullable;
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+public class MatchRepository {
+
+    private final DatabaseManager db;
+
+    public MatchRepository(DatabaseManager db) {
+        this.db = db;
+    }
+
+    /**
+     * Insère un match et tous ses participants dans une seule transaction.
+     *
+     * @return L'ID auto-incrémenté du match créé.
+     */
+    public long insertMatch(MatchInsert match, List<MatchPlayerInsert> players) throws SQLException {
+        String insertMatchSql = "INSERT INTO mg_matches "
+                + "(game_id, ranked, player_count, duration_seconds, started_at, ended_at, metadata) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)";
+
+        String insertPlayerSql = "INSERT INTO mg_match_players "
+                + "(match_id, player_uuid, placement, team_id, points_before, points_after, points_delta, mmr_before, mmr_after, stats) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+        try (Connection conn = db.getConnection()) {
+            boolean previousAutoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+
+            try {
+                long matchId;
+                try (PreparedStatement ps = conn.prepareStatement(insertMatchSql, Statement.RETURN_GENERATED_KEYS)) {
+                    ps.setString(1, match.getGameId());
+                    ps.setBoolean(2, match.isRanked());
+                    ps.setInt(3, match.getPlayerCount());
+                    ps.setInt(4, match.getDurationSeconds());
+                    if (match.getStartedAtMs() > 0) {
+                        ps.setTimestamp(5, new Timestamp(match.getStartedAtMs()));
+                    } else {
+                        ps.setNull(5, Types.TIMESTAMP);
+                    }
+                    ps.setTimestamp(6, new Timestamp(match.getEndedAtMs()));
+                    if (match.getMetadataJson() != null) {
+                        ps.setString(7, match.getMetadataJson());
+                    } else {
+                        ps.setNull(7, Types.VARCHAR);
+                    }
+                    ps.executeUpdate();
+
+                    try (ResultSet keys = ps.getGeneratedKeys()) {
+                        if (!keys.next()) {
+                            throw new SQLException("Impossible de récupérer l'ID généré pour mg_matches.");
+                        }
+                        matchId = keys.getLong(1);
+                    }
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(insertPlayerSql)) {
+                    for (MatchPlayerInsert p : players) {
+                        ps.setLong(1, matchId);
+                        ps.setString(2, p.getPlayerUuid().toString());
+                        ps.setInt(3, p.getPlacement());
+                        if (p.getTeamId() != null) {
+                            ps.setString(4, p.getTeamId());
+                        } else {
+                            ps.setNull(4, Types.VARCHAR);
+                        }
+                        ps.setInt(5, p.getPointsBefore());
+                        ps.setInt(6, p.getPointsAfter());
+                        ps.setInt(7, p.getPointsDelta());
+                        ps.setDouble(8, p.getMmrBefore());
+                        ps.setDouble(9, p.getMmrAfter());
+                        if (p.getStatsJson() != null) {
+                            ps.setString(10, p.getStatsJson());
+                        } else {
+                            ps.setNull(10, Types.VARCHAR);
+                        }
+                        ps.addBatch();
+                    }
+                    ps.executeBatch();
+                }
+
+                conn.commit();
+                return matchId;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(previousAutoCommit);
+            }
+        }
+    }
+
+    public List<MatchHistoryRow> findRecentMatchesByPlayer(UUID playerUuid, @Nullable String gameId, int limit) throws SQLException {
+        StringBuilder sql = new StringBuilder(
+                "SELECT m.id, m.game_id, m.ranked, m.player_count, m.duration_seconds, m.ended_at, m.metadata, "
+                        + "mp.placement, mp.points_delta, mp.stats "
+                        + "FROM mg_match_players mp "
+                        + "JOIN mg_matches m ON m.id = mp.match_id "
+                        + "WHERE mp.player_uuid = ? "
+        );
+        if (gameId != null) {
+            sql.append("AND m.game_id = ? ");
+        }
+        sql.append("ORDER BY m.ended_at DESC LIMIT ?");
+
+        List<MatchHistoryRow> history = new ArrayList<>();
+        try (Connection conn = db.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            int idx = 1;
+            ps.setString(idx++, playerUuid.toString());
+            if (gameId != null) {
+                ps.setString(idx++, gameId);
+            }
+            ps.setInt(idx, limit);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Timestamp endedAt = rs.getTimestamp("ended_at");
+                    history.add(new MatchHistoryRow(
+                            rs.getLong("id"),
+                            rs.getString("game_id"),
+                            rs.getBoolean("ranked"),
+                            rs.getInt("player_count"),
+                            rs.getInt("duration_seconds"),
+                            endedAt != null ? endedAt.getTime() : 0L,
+                            rs.getInt("placement"),
+                            rs.getInt("points_delta"),
+                            rs.getString("metadata"),
+                            rs.getString("stats")
+                    ));
+                }
+            }
+        }
+        return history;
+    }
+
+    @Getter
+    @AllArgsConstructor
+    public static class MatchInsert {
+        private final String gameId;
+        private final boolean ranked;
+        private final int playerCount;
+        private final int durationSeconds;
+        private final long startedAtMs;
+        private final long endedAtMs;
+        @Nullable
+        private final String metadataJson;
+    }
+
+    @Getter
+    @AllArgsConstructor
+    public static class MatchPlayerInsert {
+        private final UUID playerUuid;
+        private final int placement;
+        @Nullable
+        private final String teamId;
+        private final int pointsBefore;
+        private final int pointsAfter;
+        private final int pointsDelta;
+        private final double mmrBefore;
+        private final double mmrAfter;
+        @Nullable
+        private final String statsJson;
+    }
+
+    @Getter
+    @AllArgsConstructor
+    public static class MatchHistoryRow {
+        private final long matchId;
+        private final String gameId;
+        private final boolean ranked;
+        private final int playerCount;
+        private final int durationSeconds;
+        private final long endedAtMs;
+        private final int placement;
+        private final int pointsDelta;
+        @Nullable
+        private final String metadataJson;
+        @Nullable
+        private final String statsJson;
+    }
+}

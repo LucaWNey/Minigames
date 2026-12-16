@@ -39,7 +39,9 @@ public class TeamManager {
     }
 
     public void removeTeam(GameTeam team) {
+        if (team == null) return;
         team.leaveAll();
+        team.unregisterBukkitTeam();
         this.teams.remove(team);
     }
 

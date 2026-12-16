@@ -38,6 +38,10 @@ public class DTestTrapSubCommand extends DiamantsSubCommand {
 
         if (args[1].equalsIgnoreCase("stop")) {
             debugTrapManager.cleanupCurrentTrap();
+            Diamants diamants = getDiamants();
+            if (diamants != null && diamants.getCurrentGame() != null) {
+                diamants.getCurrentGame().getTrapManager().cleanupCurrentTrap();
+            }
             player.sendMessage(Plugin.getPrefix() + "§aPiège de test nettoyé.");
             return;
         }
@@ -66,7 +70,8 @@ public class DTestTrapSubCommand extends DiamantsSubCommand {
                 ? game.getDPlayer(player)
                 : new DPlayer(player);
 
-        debugTrapManager.trigger(type, expedition, room, new ArrayList<>(Collections.singletonList(victim)), fatal);
+        DTrapManager targetManager = (game != null) ? game.getTrapManager() : debugTrapManager;
+        targetManager.trigger(type, expedition, room, new ArrayList<>(Collections.singletonList(victim)), fatal);
         player.sendMessage(Plugin.getPrefix() + "§eTest du piège §c" + type.name() + " §7(" + (fatal ? "§4FATAL" : "§aSAFE")
                 + "§7) lancé ! §7Utilise §f/" + label + " testtrap stop §7pour nettoyer.");
     }

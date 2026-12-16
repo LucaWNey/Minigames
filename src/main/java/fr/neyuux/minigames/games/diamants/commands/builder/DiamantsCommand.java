@@ -22,6 +22,7 @@ public class DiamantsCommand extends MiniGameCommand {
         this.addSubCommand(new DTpSubCommand(plugin));
         this.addSubCommand(new DEndSubCommand(plugin));
         this.addSubCommand(new DGiveDiamondsSubCommand(plugin));
+        this.addSubCommand(new DSimDeckSubCommand(plugin));
     }
 
     @Override

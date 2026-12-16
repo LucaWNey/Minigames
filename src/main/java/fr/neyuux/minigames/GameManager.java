@@ -1,9 +1,11 @@
 package fr.neyuux.minigames;
 
 import fr.neyuux.minigames.enums.GameState;
+import fr.neyuux.minigames.interfaces.Teams;
 import fr.neyuux.minigames.items.GameSelectorItem;
 import fr.neyuux.minigames.items.OpComparatorItem;
 import fr.neyuux.minigames.tasks.WaitTask;
+import fr.neyuux.minigames.teams.GameTeam;
 import fr.neyuux.minigames.teams.GameTeamColor;
 import fr.neyuux.minigames.teams.TeamManager;
 import fr.neyuux.minigames.utils.Title;
@@ -37,11 +39,14 @@ public class GameManager {
     @Nullable
     private GameClass gameClass;
 
-    private final List<GamePlayer> players = new ArrayList<>();
+    @lombok.Getter(lombok.AccessLevel.NONE)
+    private final Map<UUID, GamePlayer> playersByUuid = new LinkedHashMap<>();
     private final Set<GameListener> activeListeners = new HashSet<>();
     private final TeamManager teamManager = new TeamManager(this);
 
     public void closeGame() {
+        Plugin plugin = Plugin.getInstance();
+
         if (this.gameClass == null) {
             Bukkit.broadcastMessage(Plugin.getPrefix() + "§cImpossible de fermer un jeu en étant au lobby !");
             return;
@@ -53,10 +58,10 @@ public class GameManager {
 
         this.activeListeners.forEach(GameListener::unregister);
         this.activeListeners.clear();
-        Plugin.getInstance().getChatManager().clearTeamChats();
+        plugin.getChatManager().clearTeamChats();
 
         this.teamManager.clearTeams();
-        this.players.clear();
+        this.playersByUuid.clear();
         GameTeamColor.resetNext();
 
         this.gameClass = null;
@@ -66,7 +71,8 @@ public class GameManager {
         Bukkit.getOnlinePlayers().forEach(player -> {
             this.processPlayer(player);
             Plugin.updateTab(player);
-            Plugin.getInstance().getScoreboardManager().updateBoard(player);
+            plugin.getScoreboardManager().updateBoard(player);
+            plugin.getEloDisplayManager().refreshAll();
         });
     }
 
@@ -77,26 +83,30 @@ public class GameManager {
         }
 
         try {
+            Plugin plugin = Plugin.getInstance();
+
             this.gameClass = game.getClazz().newInstance();
             this.currentGame = gameClass.getGameEnum();
             this.currentState = GameState.WAITING;
-            this.players.clear();
+            this.playersByUuid.clear();
 
             Set<GameListener> listeners = this.gameClass.getListeners();
             if (listeners != null) {
                 this.activeListeners.addAll(listeners);
                 this.activeListeners.forEach(GameListener::register);
             }
-            Plugin.getInstance().getChatManager().clearTeamChats();
+
+            plugin.getChatManager().clearTeamChats();
 
             this.gameClass.onEnable();
 
             Bukkit.getOnlinePlayers().forEach(player -> {
                 GamePlayer gamePlayer = this.gameClass.createPlayer(player);
-                this.players.add(gamePlayer);
+                this.playersByUuid.put(gamePlayer.getPlayerUuid(), gamePlayer);
                 this.processPlayer(gamePlayer);
                 Plugin.updateTab(player);
-                Plugin.getInstance().getScoreboardManager().updateBoard(player);
+                plugin.getScoreboardManager().updateBoard(player);
+                plugin.getEloDisplayManager().refreshAll();
             });
 
         } catch (InstantiationException | IllegalAccessException e) {
@@ -114,7 +124,16 @@ public class GameManager {
 
         this.startTask = new WaitTask(10, () -> {
                 this.startTask = null;
+                for (GamePlayer gp : new ArrayList<>(this.playersByUuid.values())) {
+                    if (!gp.isOnline()) {
+                        leaveTeamIfSolo(gp);
+                        this.playersByUuid.remove(gp.getPlayerUuid());
+                    } else if (gp.isSpectator() && gp.getTeam() != null) {
+                        leaveTeamIfSolo(gp);
+                    }
+                }
                 setCurrentState(GameState.PLAYING);
+                Plugin.getInstance().getEloDisplayManager().hideAll();
                 for (GamePlayer gp : getPlayingPlayers()) {
                     Player p = gp.getPlayer();
                     if (p != null) {
@@ -155,15 +174,21 @@ public class GameManager {
     }
 
     public void stopGame() {
+        Plugin plugin = Plugin.getInstance();
+
         if (this.gameClass == null) return;
         this.cancelStart();
-        Plugin.getInstance().getActionBarManager().clearAll();
+        plugin.getActionBarManager().clearAll();
         this.gameClass.stop();
         this.teamManager.clearTeams();
         GameTeamColor.resetNext();
         this.currentState = GameState.WAITING;
 
-        for (GamePlayer gp : this.players) {
+        this.playersByUuid.values().removeIf(gp -> !gp.isOnline());
+
+        for (GamePlayer gp : new ArrayList<>(this.playersByUuid.values())) {
+            gp.clearDamagers();
+            gp.setTeam(null);
             if (gp.isSpectator()) {
                 this.processSpectator(gp);
             } else {
@@ -171,15 +196,26 @@ public class GameManager {
             }
             Player p = gp.getPlayer();
             if (p != null) {
-                Plugin.getInstance().getScoreboardManager().updateBoard(p);
+                plugin.getScoreboardManager().updateBoard(p);
+                plugin.getEloDisplayManager().refreshAll();
             }
         }
     }
 
+    public Collection<GamePlayer> getPlayers() {
+        return Collections.unmodifiableCollection(this.playersByUuid.values());
+    }
+
+    public void addPlayer(GamePlayer gp) {
+        this.playersByUuid.put(gp.getPlayerUuid(), gp);
+    }
+
+    public void removePlayer(GamePlayer gp) {
+        this.playersByUuid.remove(gp.getPlayerUuid());
+    }
+
     public Optional<GamePlayer> getPlayer(UUID uuid) {
-        return this.players.stream()
-                .filter(gamePlayer -> gamePlayer.getPlayerUuid().equals(uuid))
-                .findAny();
+        return Optional.ofNullable(this.playersByUuid.get(uuid));
     }
 
     public Optional<GamePlayer> getPlayer(Player player) {
@@ -187,33 +223,55 @@ public class GameManager {
     }
 
     public Set<GamePlayer> getPlayingPlayers() {
-        return this.players.stream()
+        return this.playersByUuid.values().stream()
                 .filter(gamePlayer -> !gamePlayer.isSpectator())
                 .collect(Collectors.toSet());
     }
 
     public Set<GamePlayer> getSpectators() {
-        return this.players.stream()
+        return this.playersByUuid.values().stream()
                 .filter(GamePlayer::isSpectator)
                 .collect(Collectors.toSet());
     }
 
     public Set<GamePlayer> getOPs() {
-        return this.players.stream()
+        return this.playersByUuid.values().stream()
                 .filter(GamePlayer::isOp)
                 .collect(Collectors.toSet());
     }
 
+    public static void applyBaseEffects(Player player) {
+        if (player == null) return;
+        player.addPotionEffect(new PotionEffect(PotionEffectType.SATURATION, Integer.MAX_VALUE, 0, false, false), true);
+        player.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false), true);
+    }
+
+    private void leaveTeamIfSolo(GamePlayer gamePlayer) {
+        if (gamePlayer.getTeam() != null) {
+            GameTeam team = gamePlayer.getTeam();
+            team.leave(gamePlayer);
+            if (this.gameClass instanceof Teams && this.gameClass.getTeamsSize() == 1 && team.getPlayers().isEmpty()) {
+                this.teamManager.removeTeam(team);
+            }
+        }
+    }
+
     public void processSpectator(GamePlayer gamePlayer) {
+        leaveTeamIfSolo(gamePlayer);
+
         Player player = gamePlayer.getPlayer();
         if (player == null) return;
 
         player.getInventory().clear();
         player.getInventory().setArmorContents(new ItemStack[4]);
         player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
+        if (player.getGameMode() == GameMode.SPECTATOR && player.getSpectatorTarget() != null) {
+            player.setSpectatorTarget(null);
+        }
 
         player.setGameMode(GameMode.SPECTATOR);
-        player.teleport(this.players.stream()
+        player.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false), true);
+        player.teleport(this.playersByUuid.values().stream()
                 .filter(gp -> !gp.isSpectator() && gp.isOnline())
                 .map(gp -> gp.getPlayer().getLocation())
                 .findAny()
@@ -248,6 +306,10 @@ public class GameManager {
         player.getInventory().clear();
         player.getInventory().setArmorContents(new ItemStack[4]);
 
+        if (player.getGameMode() == GameMode.SPECTATOR && player.getSpectatorTarget() != null) {
+            player.setSpectatorTarget(null);
+        }
+
         player.setHealth(player.getMaxHealth());
         player.setFoodLevel(20);
         player.setSaturation(20f);
@@ -255,8 +317,7 @@ public class GameManager {
         player.setExp(0f);
 
         player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
-        player.addPotionEffect(new PotionEffect(PotionEffectType.SATURATION, Integer.MAX_VALUE, 0, false, false));
-        player.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false));
+        applyBaseEffects(player);
 
         player.setGameMode(GameMode.ADVENTURE);
         Location spawn = new Location(

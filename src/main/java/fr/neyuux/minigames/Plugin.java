@@ -2,8 +2,13 @@ package fr.neyuux.minigames;
 
 import fr.neyuux.minigames.chat.ChatManager;
 import fr.neyuux.minigames.commands.MGMainCommand;
+import fr.neyuux.minigames.database.DatabaseConfig;
+import fr.neyuux.minigames.database.DatabaseManager;
+import fr.neyuux.minigames.elo.EloConfig;
+import fr.neyuux.minigames.elo.EloDisplayManager;
+import fr.neyuux.minigames.elo.EloManager;
 import fr.neyuux.minigames.games.diamants.commands.builder.DiamantsCommand;
-import fr.neyuux.minigames.items.CustomItemStack;
+import fr.neyuux.minigames.items.CustomItemListener;
 import fr.neyuux.minigames.listeners.GlobalListener;
 import fr.neyuux.minigames.utils.NMSUtils;
 import io.github.pr0methean.betterrandom.prng.Pcg64Random;
@@ -11,12 +16,14 @@ import io.github.pr0methean.betterrandom.seed.DefaultSeedGenerator;
 import lombok.Getter;
 import lombok.NonNull;
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.command.CommandMap;
 import org.bukkit.craftbukkit.v1_8_R3.CraftServer;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import java.sql.SQLException;
+import java.util.logging.Level;
 
 @Getter
 public class Plugin extends JavaPlugin {
@@ -31,6 +38,9 @@ public class Plugin extends JavaPlugin {
     private ScoreboardManager scoreboardManager;
     private ActionBarManager actionBarManager;
     private ChatManager chatManager;
+    private DatabaseManager databaseManager;
+    private EloManager eloManager;
+    private EloDisplayManager eloDisplayManager;
     private World world;
 
 
@@ -38,12 +48,31 @@ public class Plugin extends JavaPlugin {
     public void onEnable() {
         INSTANCE = this;
 
+        this.saveDefaultConfig();
+
+        DatabaseConfig dbConfig = new DatabaseConfig(this.getConfig());
+        this.databaseManager = new DatabaseManager(dbConfig, this.getLogger());
+        try {
+            this.databaseManager.connect();
+        } catch (SQLException e) {
+            this.getLogger().log(Level.SEVERE, "[Database] Impossible de se connecter à MySQL. Le système d'Elo fonctionnera en mode hors-ligne (non persisté).", e);
+        }
+
+        EloConfig eloConfig = new EloConfig(this.getConfig());
+        this.eloManager = new EloManager(this, this.databaseManager, eloConfig);
+        this.eloManager.init();
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            this.eloManager.preloadOnlinePlayerAsync(online);
+        }
+
         this.gameManager = new GameManager();
         this.scoreboardManager = new ScoreboardManager(this);
         this.scoreboardManager.start();
         this.actionBarManager = new ActionBarManager(this);
         this.actionBarManager.start();
         this.chatManager = new ChatManager(this);
+        this.eloDisplayManager = new EloDisplayManager(this);
+        this.eloDisplayManager.refreshAll();
         this.world = Bukkit.getWorld(WORLD_NAME);
         if (this.world == null) {
             this.getLogger().warning("Le monde '" + WORLD_NAME + "' est introuvable ! Utilisation du monde par défaut.");
@@ -51,7 +80,7 @@ public class Plugin extends JavaPlugin {
         }
 
         new GlobalListener().register();
-        new CustomItemStack(Material.ACACIA_DOOR_ITEM).register();
+        new CustomItemListener().register();
 
         this.registerCommands(this.getCommandMap());
 
@@ -68,6 +97,14 @@ public class Plugin extends JavaPlugin {
         }
         if (this.actionBarManager != null) {
             this.actionBarManager.stop();
+        }
+
+        if (this.databaseManager != null) {
+            this.databaseManager.close();
+        }
+
+        if (this.eloDisplayManager != null) {
+            this.eloDisplayManager.hideAll();
         }
         super.onDisable();
     }

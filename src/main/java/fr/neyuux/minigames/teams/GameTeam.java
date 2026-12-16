@@ -75,6 +75,17 @@ public abstract class GameTeam {
         }
     }
 
+    public void unregisterBukkitTeam() {
+        Scoreboard sb = Bukkit.getScoreboardManager().getMainScoreboard();
+        String id = "mg_" + teamColor.name();
+        if (id.length() > 16) id = id.substring(0, 16);
+
+        Team bukkitTeam = sb.getTeam(id);
+        if (bukkitTeam != null) {
+            bukkitTeam.unregister();
+        }
+    }
+
     public void sendMessage(String message) {
         this.players
                 .stream()

@@ -20,11 +20,14 @@ public class MGMainCommand extends MGCommand {
         this.addSubCommand(new OpSubCommand(plugin));
         this.addSubCommand(new SpecSubCommand(plugin));
         this.addSubCommand(new TeamSubCommand(plugin));
+        this.addSubCommand(new TestEloSubCommand(plugin));
 
         // Sous-commandes Joueurs
         this.addSubCommand(new SpawnSubCommand(plugin));
         this.addSubCommand(new InfoSubCommand(plugin));
         this.addSubCommand(new TeamsSubCommand(plugin));
+        this.addSubCommand(new EloSubCommand(plugin));
+        this.addSubCommand(new TopSubCommand(plugin));
     }
 
     @Override

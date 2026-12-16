@@ -8,8 +8,6 @@ import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.interfaces.Teams;
 import fr.neyuux.minigames.teams.GameTeam;
 import lombok.Getter;
-import org.bukkit.Bukkit;
-import org.bukkit.GameMode;
 import org.bukkit.entity.Player;
 
 import java.util.*;
@@ -64,8 +62,7 @@ public class ChatManager {
         Optional<GamePlayer> optGp = gm.getPlayer(player);
 
         boolean isPlaying = gm.getGameClass() != null && gm.getCurrentState() == GameState.PLAYING;
-        boolean isSpec = isPlaying && (player.getGameMode() == GameMode.SPECTATOR
-                || optGp.map(GamePlayer::isSpectator).orElse(false));
+        boolean isSpec = isPlaying && optGp.map(GamePlayer::isSpectator).orElse(false);
 
         // Nettoyage des chats d'équipe
         this.teamChats.values().forEach(chat -> chat.removeMember(uuid));

@@ -5,11 +5,14 @@ import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.GamePlayer;
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.enums.GameState;
+import fr.neyuux.minigames.interfaces.Teams;
+import fr.neyuux.minigames.teams.GameTeam;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -21,7 +24,9 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.player.*;
+import org.bukkit.projectiles.ProjectileSource;
 
+import javax.annotation.Nullable;
 import java.util.Optional;
 
 public class GlobalListener extends GameListener {
@@ -32,6 +37,7 @@ public class GlobalListener extends GameListener {
     public void onJoin(PlayerJoinEvent ev) {
         Player player = ev.getPlayer();
         Optional<GamePlayer> optionalGamePlayer = this.gameManager.getPlayer(player);
+        Plugin plugin = Plugin.getInstance();
 
         Plugin.updateTab(player);
 
@@ -45,10 +51,12 @@ public class GlobalListener extends GameListener {
             } else if (this.gameManager.getCurrentState() == GameState.WAITING
                     || this.gameManager.getCurrentState() == GameState.STARTING) {
                 this.gameManager.processPlayer(gamePlayer);
+            } else if (this.gameManager.getGameClass() != null) {
+                this.gameManager.getGameClass().onPlayerReconnect(gamePlayer);
             }
         } else if (this.gameManager.getGameClass() != null) {
             GamePlayer gamePlayer = this.gameManager.getGameClass().createPlayer(player);
-            this.gameManager.getPlayers().add(gamePlayer);
+            this.gameManager.addPlayer(gamePlayer);
 
             if (this.gameManager.getCurrentState() == GameState.PLAYING
                     || this.gameManager.getCurrentState() == GameState.FINISHED) {
@@ -61,14 +69,33 @@ public class GlobalListener extends GameListener {
             this.gameManager.processPlayer(player);
         }
 
-        Plugin.getInstance().getScoreboardManager().createBoard(player);
+        plugin.getScoreboardManager().createBoard(player);
+        plugin.getEloDisplayManager().refreshAll();
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent ev) {
         Plugin plugin = Plugin.getInstance();
-        plugin.getScoreboardManager().deleteBoard(ev.getPlayer());
-        plugin.getActionBarManager().clearPlayer(ev.getPlayer());
+        Player player = ev.getPlayer();
+        plugin.getScoreboardManager().deleteBoard(player);
+        plugin.getActionBarManager().clearPlayer(player);
+        plugin.getChatManager().removePlayer(player);
+        plugin.getEloManager().unloadPlayer(player.getUniqueId());
+
+        if (this.gameManager.getCurrentState() != GameState.PLAYING) {
+            this.gameManager.getPlayer(player).ifPresent(gp -> {
+                if (gp.getTeam() != null) {
+                    GameTeam team = gp.getTeam();
+                    team.leave(gp);
+                    if (this.gameManager.getGameClass() instanceof Teams
+                            && this.gameManager.getGameClass().getTeamsSize() == 1
+                            && team.getPlayers().isEmpty()) {
+                        this.gameManager.getTeamManager().removeTeam(team);
+                    }
+                }
+                this.gameManager.removePlayer(gp);
+            });
+        }
     }
 
     @EventHandler(priority = EventPriority.LOW)
@@ -105,10 +132,39 @@ public class GlobalListener extends GameListener {
 
     @EventHandler(priority = EventPriority.LOW)
     public void onPvP(EntityDamageByEntityEvent ev) {
-        if (!(ev.getEntity() instanceof Player) || !(ev.getDamager() instanceof Player)) return;
+        if (!(ev.getEntity() instanceof Player)) return;
+
+        Player attacker = resolveAttackerPlayer(ev.getDamager());
+
+        if (attacker == null || attacker.equals(ev.getEntity())) return;
+
         if (!isPlaying() || !this.gameManager.getGameClass().canPvP()) {
             ev.setCancelled(true);
         }
+    }
+
+    /** Résout le joueur à l'origine d'un dégât (coup direct ou projectile tiré par un joueur). */
+    public static @Nullable Player resolveAttackerPlayer(Entity damager) {
+        if (damager instanceof Player) return (Player) damager;
+        if (damager instanceof Projectile) {
+            ProjectileSource shooter = ((Projectile) damager).getShooter();
+            if (shooter instanceof Player) return (Player) shooter;
+        }
+        return null;
+    }
+
+    /**
+     * Enregistre l'historique des coups PvP (même si un jeu annule ensuite le coup fatal).
+     * Ignoré si le PvP est désactivé par le jeu.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onRecordPvP(EntityDamageByEntityEvent ev) {
+        if (!(ev.getEntity() instanceof Player) || !isPlaying() || !this.gameManager.getGameClass().canPvP()) return;
+        Player attacker = resolveAttackerPlayer(ev.getDamager());
+        Player victim = (Player) ev.getEntity();
+        if (attacker == null || attacker.equals(victim)) return;
+        this.gameManager.getPlayer(victim).ifPresent(v ->
+                this.gameManager.getPlayer(attacker).ifPresent(v::recordDamager));
     }
 
     @EventHandler(priority = EventPriority.LOW)
@@ -167,6 +223,12 @@ public class GlobalListener extends GameListener {
         if (!isPlaying() || !this.gameManager.getGameClass().canRegen()) {
             ev.setCancelled(true);
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onAsyncPreLogin(AsyncPlayerPreLoginEvent ev) {
+        if (ev.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) return;
+        Plugin.getInstance().getEloManager().preloadPlayer(ev.getUniqueId(), ev.getName());
     }
 
 

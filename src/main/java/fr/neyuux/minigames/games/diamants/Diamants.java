@@ -8,10 +8,12 @@ import fr.neyuux.minigames.Games;
 import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.games.diamants.cards.DangerCard;
 import fr.neyuux.minigames.games.diamants.inventories.DiamantsConfigInv;
+import fr.neyuux.minigames.games.diamants.traps.classes.DDerzekTrap;
 import fr.neyuux.minigames.interfaces.Teams;
 import fr.neyuux.minigames.teams.GameTeam;
 import fr.neyuux.minigames.teams.GameTeamColor;
 import lombok.Getter;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
@@ -81,10 +83,21 @@ public class Diamants extends GameClass implements Teams {
             currentGame.forceStop();
             currentGame = null;
         }
+        for (GamePlayer gp : gameManager.getPlayers()) {
+            if (gp instanceof DPlayer) {
+                ((DPlayer) gp).resetForNewGame();
+            }
+        }
     }
 
     @Override
     public boolean canTakeDamage() {
+        if (currentGame == null || currentGame.getCurrentExpedition() == null) return false;
+        return currentGame.getCurrentExpedition().getPhase() == Expedition.ExpeditionPhase.FATAL_TRAP;
+    }
+
+    @Override
+    public boolean canPvP() {
         if (currentGame == null || currentGame.getCurrentExpedition() == null) return false;
         return currentGame.getCurrentExpedition().getPhase() == Expedition.ExpeditionPhase.FATAL_TRAP;
     }
@@ -96,6 +109,7 @@ public class Diamants extends GameClass implements Teams {
         }
 
         DPlayer dPlayer = (DPlayer) gamePlayer;
+        boolean isGameSpec = dPlayer.isSpectator() || !currentGame.hasParticipant(dPlayer);
 
         if (gameManager.getCurrentState() == GameState.FINISHED) {
             List<String> lines = new ArrayList<>();
@@ -106,7 +120,11 @@ public class Diamants extends GameClass implements Teams {
                 lines.add("");
                 lines.add("§7Révélation du podium...");
                 lines.add("");
-                lines.add("§fTon coffre : §a" + dPlayer.getChestDiamonds() + " ◆");
+                if (isGameSpec) {
+                    lines.add("§fStatut : §7Spectateur");
+                } else {
+                    lines.add("§fTon coffre : §a" + dPlayer.getChestDiamonds() + " ◆");
+                }
                 lines.add("");
                 return lines;
             }
@@ -122,15 +140,18 @@ public class Diamants extends GameClass implements Teams {
                 String prefix = (i < colors.length) ? colors[i] : "§8#" + (i + 1) + " ";
                 for (DPlayer dp : ranking.get(i)) {
                     if (shown >= 5) break;
-                    lines.add(prefix + dp.getTeamColor() + dp.getName() + " §8: §b" + dp.getChestDiamonds() + "◆");
+                    String teamCol = dp.getTeamColor() != null ? dp.getTeamColor() : "§f";
+                    lines.add(prefix + teamCol + dp.getName() + " §8: §b" + dp.getChestDiamonds() + "◆");
                     shown++;
                 }
             }
 
-            int myRank = currentGame.getFinalRank(dPlayer);
-            if (myRank != -1) {
-                lines.add("");
-                lines.add("§fTon rang : §e#" + myRank + " §7(§b" + dPlayer.getChestDiamonds() + "◆§7)");
+            if (!isGameSpec) {
+                int myRank = currentGame.getFinalRank(dPlayer);
+                if (myRank != -1) {
+                    lines.add("");
+                    lines.add("§fTon rang : §e#" + myRank + " §7(§b" + dPlayer.getChestDiamonds() + "◆§7)");
+                }
             }
             lines.add("");
             return lines;
@@ -142,13 +163,21 @@ public class Diamants extends GameClass implements Teams {
         // Bloc Général
         lines.add("");
         lines.add("§fExpédition : §e" + currentGame.getCurrentExpeditionNumber() + "§7/§e" + CONFIG.getExpeditionsCount());
-        lines.add("§fCoffre : §a" + dPlayer.getChestDiamonds() + " ◆");
+        if (isGameSpec) {
+            lines.add("§fStatut : §7Spectateur");
+        } else {
+            lines.add("§fCoffre : §a" + dPlayer.getChestDiamonds() + " ◆");
+        }
 
         // Bloc Expédition actuelle
         if (exp != null) {
             lines.add("");
             lines.add("§fManche : §6#" + exp.getCurrentRound());
-            lines.add("§fPoche : §b" + dPlayer.getPocketDiamonds() + " ◆");
+            if (isGameSpec) {
+                lines.add("§fEn lice : §e" + exp.getPlayers().size() + "§7/§e" + currentGame.getPlayers().size());
+            } else {
+                lines.add("§fPoche : §b" + dPlayer.getPocketDiamonds() + " ◆");
+            }
             lines.add("§fRetour : §b" + exp.getDiamondsOnPath() + " ◆"
                     + (exp.getTreasuresOnPath().isEmpty() ? "" : " §6+" + exp.getTreasuresOnPath().size() + "T"));
 
@@ -181,8 +210,32 @@ public class Diamants extends GameClass implements Teams {
 
     @Override
     public void processSpectator(GamePlayer gamePlayer) {
-        if (currentGame != null && currentGame.getCurrentExpedition() != null && gamePlayer instanceof DPlayer) {
-            currentGame.getCurrentExpedition().removePlayer((DPlayer) gamePlayer);
+        if (currentGame != null && gamePlayer instanceof DPlayer) {
+            currentGame.removeParticipant((DPlayer) gamePlayer);
+            Player p = gamePlayer.getPlayer();
+            if (p != null) {
+                Expedition exp = currentGame.getCurrentExpedition();
+                Location target = (gameManager.getCurrentState() == GameState.FINISHED)
+                        ? currentGame.getRoomManager().getPodiumSpawn()
+                        : (exp != null && exp.getCurrentRoom() != null ? exp.getCurrentRoom().getSpawn() : null);
+                if (target != null) {
+                    p.teleport(target);
+                }
+                if (currentGame.getTrapManager().getActiveTrap() instanceof DDerzekTrap) {
+                    ((DDerzekTrap) currentGame.getTrapManager().getActiveTrap()).showTo(p);
+                }
+            }
         }
+    }
+
+    @Override
+    public void onPlayerReconnect(GamePlayer gamePlayer) {
+        if (currentGame == null || !(gamePlayer instanceof DPlayer) || !currentGame.hasParticipant(gamePlayer)) {
+            gamePlayer.setSpectator(true);
+            gameManager.processSpectator(gamePlayer);
+            return;
+        }
+
+        currentGame.handleParticipantReconnect((DPlayer) gamePlayer);
     }
 }
