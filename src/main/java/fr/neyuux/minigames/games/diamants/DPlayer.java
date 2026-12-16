@@ -23,6 +23,7 @@ public class DPlayer extends GamePlayer {
     private int chestDiamonds = 0;
     private int pocketDiamonds = 0;
     private boolean ready = false;
+    private boolean tempSpectator = false;
 
     public DPlayer(UUID playerUuid) {
         super(playerUuid);
@@ -55,6 +56,7 @@ public class DPlayer extends GamePlayer {
         this.choice = Choice.UNDECIDED;
         this.pocketDiamonds = 0;
         this.ready = false;
+        this.tempSpectator = false;
     }
 
     public void resetForNewGame() {

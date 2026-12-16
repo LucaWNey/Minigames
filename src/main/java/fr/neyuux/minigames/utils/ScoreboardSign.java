@@ -123,7 +123,7 @@ public class ScoreboardSign {
 
     private VirtualTeam getOrCreateTeam(int line) {
         if (lines[line] == null) {
-            lines[line] = new VirtualTeam("__fakeScore" + line);
+            lines[line] = new VirtualTeam("__fakeScore" + line, line);
         }
         return lines[line];
     }
@@ -168,16 +168,19 @@ public class ScoreboardSign {
 
     public static class VirtualTeam {
         private final String name;
+        private final String entryKey;
         private String prefix = "";
         private String suffix = "";
         private String currentPlayer;
         private String oldPlayer;
+        private String rawValue;
 
         private boolean prefixChanged, suffixChanged, playerChanged = false;
         private boolean first = true;
 
-        private VirtualTeam(String name) {
+        private VirtualTeam(String name, int lineIndex) {
             this.name = name;
+            this.entryKey = "§" + Integer.toHexString(lineIndex);
         }
 
         public String getPrefix() { return prefix; }
@@ -185,7 +188,7 @@ public class ScoreboardSign {
         public String getCurrentPlayer() { return currentPlayer; }
 
         public String getValue() {
-            return prefix + (currentPlayer != null ? currentPlayer : "") + suffix;
+            return rawValue;
         }
 
         public void setPrefix(String prefix) {
@@ -211,11 +214,12 @@ public class ScoreboardSign {
         }
 
         public void setValue(String value) {
-            String safe = truncate(value, 48);
+            String safe = value != null ? value : "";
+            this.rawValue = safe;
 
             if (safe.length() <= 16) {
-                setPrefix("");
-                setPlayer(safe);
+                setPrefix(safe);
+                setPlayer(this.entryKey);
                 setSuffix("");
                 return;
             }
@@ -226,21 +230,34 @@ public class ScoreboardSign {
             String part1 = safe.substring(0, split1);
             String rest = safe.substring(split1);
 
-            if (rest.length() <= 16) {
+            String color1 = org.bukkit.ChatColor.getLastColors(part1);
+            if (color1.isEmpty()) color1 = "§r";
+
+            if (color1.length() + rest.length() <= 16) {
                 setPrefix(part1);
-                setPlayer(rest);
+                setPlayer(this.entryKey);
+                setSuffix(color1 + rest);
+                return;
+            }
+
+            String playerPrefix = this.entryKey + color1;
+            int maxMid = Math.min(rest.length(), 40 - playerPrefix.length());
+            if (rest.length() <= maxMid) {
+                setPrefix(part1);
+                setPlayer(playerPrefix + rest);
                 setSuffix("");
                 return;
             }
 
-            int split2 = 16;
-            if (rest.charAt(split2 - 1) == '§') split2--;
-            String part2 = rest.substring(0, split2);
-            String part3 = truncate(rest.substring(split2), 16);
+            if (maxMid > 0 && rest.charAt(maxMid - 1) == '§') maxMid--;
+            String part2 = rest.substring(0, maxMid);
+            String rest2 = rest.substring(maxMid);
+            String color2 = org.bukkit.ChatColor.getLastColors(part1 + part2);
+            if (color2.isEmpty()) color2 = "§r";
 
             setPrefix(part1);
-            setPlayer(part2);
-            setSuffix(part3);
+            setPlayer(playerPrefix + part2);
+            setSuffix(truncate(color2 + rest2, 16));
         }
 
         private PacketPlayOutScoreboardTeam createPacket(int mode) {

@@ -113,6 +113,10 @@ public class DChestManager {
         return !this.pendingDiamonds.isEmpty();
     }
 
+    public int getPendingDiamonds(UUID playerUuid) {
+        return this.pendingDiamonds.getOrDefault(playerUuid, 0);
+    }
+
     public void handleClick(InventoryClickEvent event, DPlayer dPlayer) {
         if (!isManagedInventory(event.getInventory())) return;
         event.setCancelled(true);

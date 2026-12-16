@@ -1,9 +1,11 @@
 package fr.neyuux.minigames;
 
 import fr.neyuux.minigames.enums.GameState;
+import fr.neyuux.minigames.interfaces.Teams;
 import fr.neyuux.minigames.items.GameSelectorItem;
 import fr.neyuux.minigames.items.OpComparatorItem;
 import fr.neyuux.minigames.tasks.WaitTask;
+import fr.neyuux.minigames.teams.GameTeam;
 import fr.neyuux.minigames.teams.GameTeamColor;
 import fr.neyuux.minigames.teams.TeamManager;
 import fr.neyuux.minigames.utils.Title;
@@ -114,6 +116,14 @@ public class GameManager {
 
         this.startTask = new WaitTask(10, () -> {
                 this.startTask = null;
+                for (GamePlayer gp : new ArrayList<>(this.players)) {
+                    if (!gp.isOnline()) {
+                        leaveTeamIfSolo(gp);
+                        this.players.remove(gp);
+                    } else if (gp.isSpectator() && gp.getTeam() != null) {
+                        leaveTeamIfSolo(gp);
+                    }
+                }
                 setCurrentState(GameState.PLAYING);
                 for (GamePlayer gp : getPlayingPlayers()) {
                     Player p = gp.getPlayer();
@@ -163,7 +173,10 @@ public class GameManager {
         GameTeamColor.resetNext();
         this.currentState = GameState.WAITING;
 
+        this.players.removeIf(gp -> !gp.isOnline());
+
         for (GamePlayer gp : this.players) {
+            gp.setTeam(null);
             if (gp.isSpectator()) {
                 this.processSpectator(gp);
             } else {
@@ -204,15 +217,37 @@ public class GameManager {
                 .collect(Collectors.toSet());
     }
 
+    public static void applyBaseEffects(Player player) {
+        if (player == null) return;
+        player.addPotionEffect(new PotionEffect(PotionEffectType.SATURATION, Integer.MAX_VALUE, 0, false, false), true);
+        player.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false), true);
+    }
+
+    private void leaveTeamIfSolo(GamePlayer gamePlayer) {
+        if (gamePlayer.getTeam() != null) {
+            GameTeam team = gamePlayer.getTeam();
+            team.leave(gamePlayer);
+            if (this.gameClass instanceof Teams && this.gameClass.getTeamsSize() == 1 && team.getPlayers().isEmpty()) {
+                this.teamManager.removeTeam(team);
+            }
+        }
+    }
+
     public void processSpectator(GamePlayer gamePlayer) {
+        leaveTeamIfSolo(gamePlayer);
+
         Player player = gamePlayer.getPlayer();
         if (player == null) return;
 
         player.getInventory().clear();
         player.getInventory().setArmorContents(new ItemStack[4]);
         player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
+        if (player.getGameMode() == GameMode.SPECTATOR && player.getSpectatorTarget() != null) {
+            player.setSpectatorTarget(null);
+        }
 
         player.setGameMode(GameMode.SPECTATOR);
+        player.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false), true);
         player.teleport(this.players.stream()
                 .filter(gp -> !gp.isSpectator() && gp.isOnline())
                 .map(gp -> gp.getPlayer().getLocation())
@@ -248,6 +283,10 @@ public class GameManager {
         player.getInventory().clear();
         player.getInventory().setArmorContents(new ItemStack[4]);
 
+        if (player.getGameMode() == GameMode.SPECTATOR && player.getSpectatorTarget() != null) {
+            player.setSpectatorTarget(null);
+        }
+
         player.setHealth(player.getMaxHealth());
         player.setFoodLevel(20);
         player.setSaturation(20f);
@@ -255,8 +294,7 @@ public class GameManager {
         player.setExp(0f);
 
         player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
-        player.addPotionEffect(new PotionEffect(PotionEffectType.SATURATION, Integer.MAX_VALUE, 0, false, false));
-        player.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false));
+        applyBaseEffects(player);
 
         player.setGameMode(GameMode.ADVENTURE);
         Location spawn = new Location(

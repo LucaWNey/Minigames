@@ -1,12 +1,16 @@
 package fr.neyuux.minigames.games.diamants;
 
+import fr.neyuux.minigames.GameManager;
+import fr.neyuux.minigames.GamePlayer;
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.games.diamants.rooms.DRoomManager;
 import fr.neyuux.minigames.games.diamants.traps.DTrapManager;
+import fr.neyuux.minigames.games.diamants.traps.classes.DDerzekTrap;
 import fr.neyuux.minigames.tasks.WaitTask;
 import fr.neyuux.minigames.teams.GameTeam;
 import fr.neyuux.minigames.teams.TeamManager;
+import fr.neyuux.minigames.utils.NMSUtils;
 import fr.neyuux.minigames.utils.Title;
 import lombok.Getter;
 import org.bukkit.*;
@@ -19,6 +23,7 @@ import org.bukkit.scheduler.BukkitTask;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
@@ -42,6 +47,7 @@ public class DiamantsGame {
     public DiamantsGame(Diamants diamants) {
         this.diamants = diamants;
         this.players = Plugin.getInstance().getGameManager().getPlayingPlayers().stream()
+                .filter(GamePlayer::isOnline)
                 .map(gamePlayer -> (DPlayer) gamePlayer)
                 .collect(Collectors.toList());
         this.deck = new Deck();
@@ -71,14 +77,46 @@ public class DiamantsGame {
         startNextExpedition();
     }
 
+    public void removeParticipant(DPlayer dp) {
+        if (dp == null) return;
+        this.players.remove(dp);
+        dp.setTempSpectator(false);
+        if (dp.getTeam() != null) {
+            GameTeam team = dp.getTeam();
+            team.leave(dp);
+            if (team.getPlayers().isEmpty()) {
+                Plugin.getInstance().getGameManager().getTeamManager().removeTeam(team);
+            }
+        }
+        if (currentExpedition != null) {
+            currentExpedition.removePlayer(dp);
+        }
+    }
+
+    private void purgeOfflineParticipants(boolean broadcastElimination) {
+        for (DPlayer dp : new ArrayList<>(this.players)) {
+            if (!dp.isOnline()) {
+                String name = dp.getName();
+                String color = dp.getTeamColor() != null ? dp.getTeamColor() : "§c";
+                removeParticipant(dp);
+                Plugin.getInstance().getGameManager().getPlayers().remove(dp);
+                if (broadcastElimination) {
+                    Bukkit.broadcastMessage(Plugin.getPrefix() + color + name + " §cne s'est pas reconnecté avant la suite et est retiré de la partie.");
+                }
+            }
+        }
+    }
+
     public void startNextExpedition() {
+        purgeOfflineParticipants(currentExpeditionNumber > 0);
+
         if (currentExpeditionNumber >= Diamants.CONFIG.getExpeditionsCount()) {
             endGame();
             return;
         }
 
         List<DPlayer> activePlayers = players.stream()
-                .filter(p -> p.getPlayer() != null && p.getPlayer().isOnline())
+                .filter(p -> !p.isSpectator() && p.getPlayer() != null && p.getPlayer().isOnline())
                 .collect(Collectors.toList());
 
         if (activePlayers.isEmpty()) {
@@ -90,9 +128,15 @@ public class DiamantsGame {
             dp.resetForNewExpedition();
             Player p = dp.getPlayer();
             if (p != null) {
+                p.getInventory().clear();
+                p.updateInventory();
+                if (p.getGameMode() == GameMode.SPECTATOR && p.getSpectatorTarget() != null) {
+                    p.setSpectatorTarget(null);
+                }
                 p.setGameMode(GameMode.ADVENTURE);
                 p.setHealth(p.getMaxHealth());
                 p.setFoodLevel(20);
+                GameManager.applyBaseEffects(p);
             }
         }
 
@@ -102,6 +146,50 @@ public class DiamantsGame {
 
         currentExpedition = new Expedition(this, currentExpeditionNumber, activePlayers);
         currentExpedition.start();
+    }
+
+    public void handleParticipantReconnect(DPlayer dp) {
+        Player p = dp.getPlayer();
+        if (p == null) return;
+
+        if (Plugin.getInstance().getGameManager().getCurrentState() == GameState.FINISHED) {
+            dp.setTempSpectator(false);
+            p.getInventory().clear();
+            p.updateInventory();
+            if (p.getGameMode() == GameMode.SPECTATOR && p.getSpectatorTarget() != null) {
+                p.setSpectatorTarget(null);
+            }
+            p.setGameMode(GameMode.ADVENTURE);
+            p.setHealth(p.getMaxHealth());
+            p.setFoodLevel(20);
+            GameManager.applyBaseEffects(p);
+            if (roomManager.getPodiumSpawn() != null) {
+                p.teleport(roomManager.getPodiumSpawn());
+            }
+            Plugin.getInstance().getScoreboardManager().updateBoard(p);
+            return;
+        }
+
+        if (currentExpedition != null) {
+            currentExpedition.setTempSpectator(dp);
+            if (currentExpedition.getCurrentRoom() != null && currentExpedition.getCurrentRoom().getSpawn() != null) {
+                p.teleport(currentExpedition.getCurrentRoom().getSpawn());
+            }
+            if (currentExpedition.getPhase() == Expedition.ExpeditionPhase.CHOICE) {
+                for (DPlayer active : currentExpedition.getPlayers()) {
+                    Player activePlayer = active.getPlayer();
+                    if (activePlayer != null && !activePlayer.equals(p)) {
+                        activePlayer.hidePlayer(p);
+                        NMSUtils.addToTabList(activePlayer, p);
+                    }
+                }
+            }
+            if (trapManager.getActiveTrap() instanceof DDerzekTrap) {
+                ((DDerzekTrap) trapManager.getActiveTrap()).showTo(p);
+            }
+            p.sendMessage(Plugin.getPrefix() + "§eTu es spectateur temporaire jusqu'à la fin de cette expédition, tu reprendras à la suivante !");
+            Plugin.getInstance().getScoreboardManager().updateBoard(p);
+        }
     }
 
     public void onExpeditionFinished() {
@@ -133,6 +221,8 @@ public class DiamantsGame {
         Plugin.getInstance().getGameManager().setCurrentState(GameState.FINISHED);
         this.podiumRevealed = false;
 
+        purgeOfflineParticipants(true);
+
         // Calcul du classement groupé par score décroissant
         this.finalRanking.clear();
         TreeMap<Integer, List<DPlayer>> grouped = new TreeMap<>(Collections.reverseOrder());
@@ -154,10 +244,32 @@ public class DiamantsGame {
             podiumSpawn.getWorld().setTime(0);
 
         for (Player p : Bukkit.getOnlinePlayers()) {
-            p.setGameMode(GameMode.ADVENTURE);
-            p.setHealth(p.getMaxHealth());
-            p.setFoodLevel(20);
-            p.teleport(podiumSpawn);
+            Optional<GamePlayer> optGp = Plugin.getInstance().getGameManager().getPlayer(p);
+            boolean isGameSpec = optGp.map(GamePlayer::isSpectator).orElse(true)
+                    || !this.players.contains(optGp.orElse(null));
+
+            if (p.getGameMode() == GameMode.SPECTATOR && p.getSpectatorTarget() != null) {
+                p.setSpectatorTarget(null);
+            }
+
+            if (isGameSpec) {
+                p.getInventory().clear();
+                p.updateInventory();
+                p.setGameMode(GameMode.SPECTATOR);
+                GameManager.applyBaseEffects(p);
+            } else {
+                ((DPlayer) optGp.get()).setTempSpectator(false);
+                p.getInventory().clear();
+                p.updateInventory();
+                p.setGameMode(GameMode.ADVENTURE);
+                p.setHealth(p.getMaxHealth());
+                p.setFoodLevel(20);
+                GameManager.applyBaseEffects(p);
+            }
+
+            if (podiumSpawn != null) {
+                p.teleport(podiumSpawn);
+            }
             endTitle.send(p);
             p.playSound(p.getLocation(), Sound.CHICKEN_EGG_POP, 1.2f, 1.0f);
             Plugin.getInstance().getScoreboardManager().updateBoard(p);
@@ -258,7 +370,7 @@ public class DiamantsGame {
 
     private String formatGroupNames(List<DPlayer> group) {
         return group.stream()
-                .map(dp -> dp.getTeamColor() + dp.getName())
+                .map(dp -> (dp.getTeamColor() != null ? dp.getTeamColor() : "§f") + dp.getName())
                 .collect(Collectors.joining("§7, "));
     }
 

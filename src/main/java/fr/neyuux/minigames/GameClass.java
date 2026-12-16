@@ -55,6 +55,8 @@ public abstract class GameClass {
 
     public void processPlayer(GamePlayer gamePlayer) {}
 
+    public void onPlayerReconnect(GamePlayer gamePlayer) {}
+
     public List<String> getScoreboardLines(GamePlayer gamePlayer) {
         return Arrays.asList(
                 "",

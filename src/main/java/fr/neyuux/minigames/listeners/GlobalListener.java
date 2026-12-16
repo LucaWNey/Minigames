@@ -5,11 +5,14 @@ import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.GamePlayer;
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.enums.GameState;
+import fr.neyuux.minigames.interfaces.Teams;
+import fr.neyuux.minigames.teams.GameTeam;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -21,6 +24,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.player.*;
+import org.bukkit.projectiles.ProjectileSource;
 
 import java.util.Optional;
 
@@ -45,6 +49,8 @@ public class GlobalListener extends GameListener {
             } else if (this.gameManager.getCurrentState() == GameState.WAITING
                     || this.gameManager.getCurrentState() == GameState.STARTING) {
                 this.gameManager.processPlayer(gamePlayer);
+            } else if (this.gameManager.getGameClass() != null) {
+                this.gameManager.getGameClass().onPlayerReconnect(gamePlayer);
             }
         } else if (this.gameManager.getGameClass() != null) {
             GamePlayer gamePlayer = this.gameManager.getGameClass().createPlayer(player);
@@ -67,8 +73,25 @@ public class GlobalListener extends GameListener {
     @EventHandler
     public void onQuit(PlayerQuitEvent ev) {
         Plugin plugin = Plugin.getInstance();
-        plugin.getScoreboardManager().deleteBoard(ev.getPlayer());
-        plugin.getActionBarManager().clearPlayer(ev.getPlayer());
+        Player player = ev.getPlayer();
+        plugin.getScoreboardManager().deleteBoard(player);
+        plugin.getActionBarManager().clearPlayer(player);
+        plugin.getChatManager().removePlayer(player);
+
+        if (this.gameManager.getCurrentState() != GameState.PLAYING) {
+            this.gameManager.getPlayer(player).ifPresent(gp -> {
+                if (gp.getTeam() != null) {
+                    GameTeam team = gp.getTeam();
+                    team.leave(gp);
+                    if (this.gameManager.getGameClass() instanceof Teams
+                            && this.gameManager.getGameClass().getTeamsSize() == 1
+                            && team.getPlayers().isEmpty()) {
+                        this.gameManager.getTeamManager().removeTeam(team);
+                    }
+                }
+                this.gameManager.getPlayers().remove(gp);
+            });
+        }
     }
 
     @EventHandler(priority = EventPriority.LOW)
@@ -105,7 +128,20 @@ public class GlobalListener extends GameListener {
 
     @EventHandler(priority = EventPriority.LOW)
     public void onPvP(EntityDamageByEntityEvent ev) {
-        if (!(ev.getEntity() instanceof Player) || !(ev.getDamager() instanceof Player)) return;
+        if (!(ev.getEntity() instanceof Player)) return;
+
+        Player attacker = null;
+        if (ev.getDamager() instanceof Player) {
+            attacker = (Player) ev.getDamager();
+        } else if (ev.getDamager() instanceof Projectile) {
+            ProjectileSource shooter = ((Projectile) ev.getDamager()).getShooter();
+            if (shooter instanceof Player) {
+                attacker = (Player) shooter;
+            }
+        }
+
+        if (attacker == null || attacker.equals(ev.getEntity())) return;
+
         if (!isPlaying() || !this.gameManager.getGameClass().canPvP()) {
             ev.setCancelled(true);
         }

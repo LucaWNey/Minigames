@@ -30,7 +30,7 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
     private static final double ATTACK_DAMAGE = 10.0;
 
     private Enderman stalker;
-    private final Set<UUID> removedNightVision = new HashSet<>();
+    private final Set<UUID> affectedPlayers = new HashSet<>();
 
     @Override
     public void trigger(Expedition expedition, DRoom room, List<DPlayer> victims, boolean fatal) {
@@ -40,9 +40,9 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
         for (DPlayer dp : victims) {
             Player player = dp.getPlayer();
             if (player != null && player.isOnline()) {
+                this.affectedPlayers.add(player.getUniqueId());
                 if (player.hasPotionEffect(PotionEffectType.NIGHT_VISION)) {
                     player.removePotionEffect(PotionEffectType.NIGHT_VISION);
-                    this.removedNightVision.add(player.getUniqueId());
                 }
                 player.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, Integer.MAX_VALUE, 1, false, false), true);
                 trackEffect(player, PotionEffectType.BLINDNESS);
@@ -183,13 +183,17 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
 
     @Override
     protected void onCleanup() {
-        for (UUID uuid : this.removedNightVision) {
+        Set<UUID> toRestore = new HashSet<>(this.affectedPlayers);
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            toRestore.add(online.getUniqueId());
+        }
+        for (UUID uuid : toRestore) {
             Player p = Bukkit.getPlayer(uuid);
             if (p != null && p.isOnline()) {
-                p.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false));
+                p.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false), true);
             }
         }
-        this.removedNightVision.clear();
+        this.affectedPlayers.clear();
         this.stalker = null;
     }
 }

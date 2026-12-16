@@ -45,6 +45,18 @@ public final class NMSUtils {
     }
 
     /**
+     * Réaffiche un joueur caché dans la TabList sans le réafficher dans le monde.
+     */
+    public static void addToTabList(Player viewer, Player target) {
+        if (viewer == null || !viewer.isOnline() || target == null) return;
+        EntityPlayer nmsTarget = ((CraftPlayer) target).getHandle();
+        sendPacket(viewer, new PacketPlayOutPlayerInfo(
+                PacketPlayOutPlayerInfo.EnumPlayerInfoAction.ADD_PLAYER,
+                nmsTarget
+        ));
+    }
+
+    /**
      * Ajoute un PathfinderGoal à n'importe quel mob (EntityInsentient).
      */
     public static void addGoal(LivingEntity entity, int priority, PathfinderGoal goal) {
@@ -90,16 +102,21 @@ public final class NMSUtils {
         if (player == null || !player.isOnline()) return;
 
         sendPacket(player, new PacketPlayOutTitle(fadeIn, stay, fadeOut));
+        if (subtitle != null) {
+            sendPacket(player, new PacketPlayOutTitle(
+                    PacketPlayOutTitle.EnumTitleAction.SUBTITLE,
+                    new ChatComponentText(subtitle)
+            ));
+        }
         if (title != null) {
             sendPacket(player, new PacketPlayOutTitle(
                     PacketPlayOutTitle.EnumTitleAction.TITLE,
                     new ChatComponentText(title)
             ));
-        }
-        if (subtitle != null) {
+        } else if (subtitle != null) {
             sendPacket(player, new PacketPlayOutTitle(
-                    PacketPlayOutTitle.EnumTitleAction.SUBTITLE,
-                    new ChatComponentText(subtitle)
+                    PacketPlayOutTitle.EnumTitleAction.TITLE,
+                    new ChatComponentText("")
             ));
         }
     }
