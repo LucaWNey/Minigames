@@ -14,7 +14,9 @@ public class PlayerEloProfile {
 
     private final UUID playerUuid;
     @Setter
-    private String lastName;
+    private volatile String lastName;
+    @Setter
+    private volatile boolean persistenceSafe = true;
     private final Map<String, EloRating> ratings = new ConcurrentHashMap<>();
 
     public PlayerEloProfile(UUID playerUuid, String lastName) {
@@ -22,7 +24,7 @@ public class PlayerEloProfile {
         this.lastName = lastName;
     }
 
-    public EloRating getOrCreateRating(String gameId, EloConfig config) {
+    public synchronized EloRating getOrCreateRating(String gameId, EloConfig config) {
         return ratings.computeIfAbsent(gameId, id -> EloRating.createDefault(playerUuid, id, config));
     }
 
@@ -34,8 +36,10 @@ public class PlayerEloProfile {
         return getOrCreateRating(EloConfig.GLOBAL_GAME_ID, config);
     }
 
-    public void putRating(EloRating rating) {
-        ratings.put(rating.getGameId(), rating);
+    public synchronized void putRating(EloRating rating) {
+        if (rating != null) {
+            ratings.put(rating.getGameId(), rating.copy());
+        }
     }
 
     public Collection<EloRating> getAllRatings() {
@@ -45,7 +49,7 @@ public class PlayerEloProfile {
     /**
      * Recalcule la ligne GLOBAL comme la moyenne des mini-jeux joués (gamesPlayed > 0).
      */
-    public EloRating recalculateGlobal(EloConfig config) {
+    public synchronized EloRating recalculateGlobal(EloConfig config) {
         int countedGames = 0;
         long sumPoints = 0;
         double sumMmr = 0.0;
@@ -65,25 +69,31 @@ public class PlayerEloProfile {
             totalPodiums += rating.getPodiums();
         }
 
-        EloRating global = getGlobalRating(config);
+        EloRating currentGlobal = ratings.get(EloConfig.GLOBAL_GAME_ID);
+        EloRating updatedGlobal = (currentGlobal != null)
+                ? currentGlobal.copy()
+                : EloRating.createDefault(playerUuid, EloConfig.GLOBAL_GAME_ID, config);
+
         if (countedGames == 0) {
-            global.setRankPoints(config.getStartRankPoints());
-            global.setHiddenMmr(config.getStartHiddenMmr());
-            global.setGamesPlayed(0);
-            global.setWins(0);
-            global.setPodiums(0);
-            return global;
+            updatedGlobal.setRankPoints(config.getStartRankPoints());
+            updatedGlobal.setHiddenMmr(config.getStartHiddenMmr());
+            updatedGlobal.setGamesPlayed(0);
+            updatedGlobal.setWins(0);
+            updatedGlobal.setPodiums(0);
+            ratings.put(EloConfig.GLOBAL_GAME_ID, updatedGlobal);
+            return updatedGlobal;
         }
 
-        int newGlobalPoints = (int) Math.round((double) sumPoints / countedGames);
+        int newGlobalPoints = Math.max(0, (int) Math.round((double) sumPoints / countedGames));
         double newGlobalMmr = sumMmr / countedGames;
 
-        global.setRankPoints(Math.max(0, newGlobalPoints));
-        global.setPeakPoints(Math.max(global.getPeakPoints(), global.getRankPoints()));
-        global.setHiddenMmr(newGlobalMmr);
-        global.setGamesPlayed(totalGames);
-        global.setWins(totalWins);
-        global.setPodiums(totalPodiums);
-        return global;
+        updatedGlobal.setRankPoints(newGlobalPoints);
+        updatedGlobal.setPeakPoints(Math.max(updatedGlobal.getPeakPoints(), newGlobalPoints));
+        updatedGlobal.setHiddenMmr(newGlobalMmr);
+        updatedGlobal.setGamesPlayed(totalGames);
+        updatedGlobal.setWins(totalWins);
+        updatedGlobal.setPodiums(totalPodiums);
+        ratings.put(EloConfig.GLOBAL_GAME_ID, updatedGlobal);
+        return updatedGlobal;
     }
 }

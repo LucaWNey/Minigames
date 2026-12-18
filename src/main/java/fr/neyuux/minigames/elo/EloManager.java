@@ -49,7 +49,10 @@ public class EloManager {
      * Charge le cache initial des rangs dynamiques (The One / Paragon) en asynchrone.
      */
     public void init() {
-        if (!db.isConnected()) return;
+        if (!db.isConnected()) {
+            this.scheduleDisplayRefresh();
+            return;
+        }
 
         db.runAsync(() -> {
             refreshDynamicTiersSync(EloConfig.GLOBAL_GAME_ID);
@@ -58,8 +61,8 @@ public class EloManager {
                     refreshDynamicTiersSync(game.name());
                 }
             }
+            this.scheduleDisplayRefresh();
         });
-        this.scheduleDisplayRefresh();
     }
 
     /**
@@ -75,8 +78,15 @@ public class EloManager {
                 for (RatingRepository.RatingRow row : rows.values()) {
                     profile.putRating(EloRating.fromRow(row));
                 }
+                profile.setPersistenceSafe(true);
             } catch (SQLException e) {
                 getLogger().log(Level.WARNING, "[Elo] Impossible de charger le profil de " + name + " (" + uuid + ")", e);
+                PlayerEloProfile existing = profileCache.get(uuid);
+                if (existing != null && existing.isPersistenceSafe()) {
+                    existing.setLastName(name);
+                    return;
+                }
+                profile.setPersistenceSafe(false);
             }
         }
 
@@ -91,13 +101,28 @@ public class EloManager {
         String name = player.getName();
         if (!db.isConnected()) {
             profileCache.putIfAbsent(uuid, new PlayerEloProfile(uuid, name));
+            this.scheduleDisplayRefresh();
             return;
         }
-        db.runAsync(() -> preloadPlayer(uuid, name));
+        db.runAsync(() -> {
+            preloadPlayer(uuid, name);
+            this.scheduleDisplayRefresh();
+            if (plugin.isEnabled()) {
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (player.isOnline() && plugin.getScoreboardManager() != null) {
+                        plugin.getScoreboardManager().updateBoard(player);
+                    }
+                });
+            }
+        });
     }
 
     public void unloadPlayer(UUID uuid) {
         profileCache.remove(uuid);
+    }
+
+    public void purgeOfflineProfiles() {
+        profileCache.keySet().removeIf(uuid -> Bukkit.getPlayer(uuid) == null);
     }
 
     /**
@@ -107,7 +132,9 @@ public class EloManager {
         return profileCache.computeIfAbsent(uuid, id -> {
             OfflinePlayer op = Bukkit.getOfflinePlayer(id);
             String name = (op != null && op.getName() != null) ? op.getName() : "Inconnu";
-            return new PlayerEloProfile(id, name);
+            PlayerEloProfile fallback = new PlayerEloProfile(id, name);
+            fallback.setPersistenceSafe(!db.isConnected());
+            return fallback;
         });
     }
 
@@ -184,8 +211,13 @@ public class EloManager {
                 RankDisplay rankBefore = resolveRank(uuid, gameId, res.getBefore().getRankPoints());
 
                 // Mise à jour du cache mémoire (mini-jeu + GLOBAL)
-                profile.putRating(res.getAfter());
-                EloRating updatedGlobal = profile.recalculateGlobal(config);
+                EloRating updatedGlobal;
+                boolean canPersist;
+                synchronized (profile) {
+                    profile.putRating(res.getAfter());
+                    updatedGlobal = profile.recalculateGlobal(config).copy();
+                    canPersist = profile.isPersistenceSafe();
+                }
 
                 RankDisplay rankAfter = resolveRank(uuid, gameId, res.getAfter().getRankPoints());
 
@@ -201,8 +233,13 @@ public class EloManager {
                         rankAfter
                 ));
 
-                ratingsToSave.add(res.getAfter().toRow());
-                ratingsToSave.add(updatedGlobal.toRow());
+                if (canPersist) {
+                    ratingsToSave.add(res.getAfter().toRow());
+                    ratingsToSave.add(updatedGlobal.toRow());
+                } else {
+                    getLogger().warning("[Elo] Sauvegarde des ratings ignorée pour " + profile.getLastName()
+                            + " (" + uuid + ") : profil non préchargé depuis la BDD.");
+                }
 
                 matchPlayersToSave.add(new MatchRepository.MatchPlayerInsert(
                         uuid,
@@ -216,8 +253,6 @@ public class EloManager {
                         record.getPlayerStatsJson(uuid)
                 ));
             }
-
-            this.scheduleDisplayRefresh();
 
         } else {
             // Partie non classée ou solo : on enregistre uniquement l'historique sans toucher à l'Elo
@@ -267,11 +302,14 @@ public class EloManager {
                     if (applyElo) {
                         refreshDynamicTiersSync(gameId);
                         refreshDynamicTiersSync(EloConfig.GLOBAL_GAME_ID);
+                        this.scheduleDisplayRefresh();
                     }
                 } catch (SQLException e) {
                     getLogger().log(Level.SEVERE, "[Elo] Erreur lors de la sauvegarde du match " + gameId, e);
                 }
             });
+        } else if (applyElo) {
+            this.scheduleDisplayRefresh();
         }
 
         return deltas;
@@ -360,29 +398,34 @@ public class EloManager {
                 return CompletableFuture.completedFuture(Optional.empty());
             }
 
-            PlayerEloProfile profile = optProfile.get();
-            EloRating rating = profile.getOrCreateRating(game, config);
-            rating.setRankPoints(safePoints);
-            rating.setPeakPoints(Math.max(rating.getPeakPoints(), safePoints));
+            PlayerEloProfile fetched = optProfile.get();
+            PlayerEloProfile profile = profileCache.getOrDefault(fetched.getPlayerUuid(), fetched);
 
-            if (syncMmr) {
-                double refMmr = Math.max(config.getMinHiddenMmr(), calculator.computeReferenceMmr(safePoints));
-                rating.setHiddenMmr(refMmr);
+            EloRating snapshot;
+            EloRating globalSnapshot;
+            synchronized (profile) {
+                EloRating updated = profile.getOrCreateRating(game, config).copy();
+                updated.setRankPoints(safePoints);
+                updated.setPeakPoints(Math.max(updated.getPeakPoints(), safePoints));
+
+                if (syncMmr) {
+                    double refMmr = Math.max(config.getMinHiddenMmr(), calculator.computeReferenceMmr(safePoints));
+                    updated.setHiddenMmr(refMmr);
+                }
+
+                profile.putRating(updated);
+                globalSnapshot = profile.recalculateGlobal(config).copy();
+                snapshot = updated.copy();
             }
 
-            EloRating updatedGlobal = profile.recalculateGlobal(config);
-            if (profileCache.containsKey(profile.getPlayerUuid())) {
-                profileCache.put(profile.getPlayerUuid(), profile);
-            }
-
-            EloRating snapshot = rating.copy();
             if (!db.isConnected()) {
+                this.scheduleDisplayRefresh();
                 return CompletableFuture.completedFuture(Optional.of(snapshot));
             }
 
             return db.supplyAsync(() -> {
                 try {
-                    ratingRepository.upsertBatch(Arrays.asList(snapshot.toRow(), updatedGlobal.toRow()));
+                    ratingRepository.upsertBatch(Arrays.asList(snapshot.toRow(), globalSnapshot.toRow()));
                     refreshDynamicTiersSync(game.name());
                     refreshDynamicTiersSync(EloConfig.GLOBAL_GAME_ID);
                     this.scheduleDisplayRefresh();
@@ -408,23 +451,27 @@ public class EloManager {
                 return CompletableFuture.completedFuture(Optional.empty());
             }
 
-            PlayerEloProfile profile = optProfile.get();
-            EloRating rating = profile.getOrCreateRating(game, config);
-            rating.setHiddenMmr(safeMmr);
+            PlayerEloProfile fetched = optProfile.get();
+            PlayerEloProfile profile = profileCache.getOrDefault(fetched.getPlayerUuid(), fetched);
 
-            EloRating updatedGlobal = profile.recalculateGlobal(config);
-            if (profileCache.containsKey(profile.getPlayerUuid())) {
-                profileCache.put(profile.getPlayerUuid(), profile);
+            EloRating snapshot;
+            EloRating globalSnapshot;
+            synchronized (profile) {
+                EloRating updated = profile.getOrCreateRating(game, config).copy();
+                updated.setHiddenMmr(safeMmr);
+
+                profile.putRating(updated);
+                globalSnapshot = profile.recalculateGlobal(config).copy();
+                snapshot = updated.copy();
             }
 
-            EloRating snapshot = rating.copy();
             if (!db.isConnected()) {
                 return CompletableFuture.completedFuture(Optional.of(snapshot));
             }
 
             return db.supplyAsync(() -> {
                 try {
-                    ratingRepository.upsertBatch(Arrays.asList(snapshot.toRow(), updatedGlobal.toRow()));
+                    ratingRepository.upsertBatch(Arrays.asList(snapshot.toRow(), globalSnapshot.toRow()));
                 } catch (SQLException e) {
                     getLogger().log(Level.SEVERE, "[Elo] Erreur lors de la modification de MMR pour " + targetName, e);
                 }
@@ -445,9 +492,16 @@ public class EloManager {
     }
 
     private void scheduleDisplayRefresh() {
+        if (!plugin.isEnabled()) return;
         Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!plugin.isEnabled()) return;
             if (plugin.getEloDisplayManager() != null) {
                 plugin.getEloDisplayManager().refreshAll();
+                if (plugin.getEloDisplayManager().shouldDisplay() && plugin.getScoreboardManager() != null) {
+                    for (Player player : Bukkit.getOnlinePlayers()) {
+                        plugin.getScoreboardManager().updateBoard(player);
+                    }
+                }
             }
         });
     }

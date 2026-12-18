@@ -46,6 +46,7 @@ public class DiamantsGame {
     private int treasureCount = 0;
     private boolean podiumRevealed = false;
     private final List<List<DPlayer>> finalRanking = new ArrayList<>();
+    private final Map<UUID, DPlayer> forfeitedPlayers = new LinkedHashMap<>();
     private long matchStartedAtMs = 0L;
     private Map<UUID, EloDelta> lastMatchDeltas = Collections.emptyMap();
     private final List<BukkitTask> endGameTasks = new ArrayList<>();
@@ -67,6 +68,7 @@ public class DiamantsGame {
         deck.shuffle();
         treasureCount = 0;
         currentExpeditionNumber = 0;
+        this.forfeitedPlayers.clear();
 
         TeamManager teamManager = Plugin.getInstance().getGameManager().getTeamManager();
         for (DPlayer player : playersByUuid.values()) {
@@ -107,8 +109,12 @@ public class DiamantsGame {
             if (!dp.isOnline()) {
                 String name = dp.getName();
                 String color = dp.getTeamColor() != null ? dp.getTeamColor() : "§c";
+                if (currentExpeditionNumber > 0) {
+                    dp.losePocketDiamonds();
+                    this.forfeitedPlayers.put(dp.getPlayerUuid(), dp);
+                }
                 removeParticipant(dp);
-                Plugin.getInstance().getGameManager().getPlayers().remove(dp);
+                Plugin.getInstance().getGameManager().removePlayer(dp);
                 if (broadcastElimination) {
                     Bukkit.broadcastMessage(Plugin.getPrefix() + color + name + " §cne s'est pas reconnecté avant la suite et est retiré de la partie.");
                 }
@@ -251,6 +257,20 @@ public class DiamantsGame {
             uuidRanking.add(uuidGroup);
         }
 
+        List<DPlayer> activeForfeits = new ArrayList<>();
+        if (!this.forfeitedPlayers.isEmpty()) {
+            List<UUID> forfeitGroup = new ArrayList<>();
+            for (DPlayer forfeited : this.forfeitedPlayers.values()) {
+                if (!this.playersByUuid.containsKey(forfeited.getPlayerUuid())) {
+                    activeForfeits.add(forfeited);
+                    forfeitGroup.add(forfeited.getPlayerUuid());
+                }
+            }
+            if (!forfeitGroup.isEmpty()) {
+                uuidRanking.add(forfeitGroup);
+            }
+        }
+
         MatchRecord.Builder recordBuilder = MatchRecord.builder(Games.DIAMANTS, uuidRanking)
                 .ranked(true)
                 .startedAt(this.matchStartedAtMs)
@@ -263,6 +283,10 @@ public class DiamantsGame {
             for (DPlayer dp : group) {
                 recordBuilder.playerStat(dp.getPlayerUuid(), "chest_diamonds", dp.getChestDiamonds());
             }
+        }
+        for (DPlayer forfeited : activeForfeits) {
+            recordBuilder.playerStat(forfeited.getPlayerUuid(), "chest_diamonds", forfeited.getChestDiamonds());
+            recordBuilder.playerStat(forfeited.getPlayerUuid(), "forfeit", true);
         }
 
         this.lastMatchDeltas = this.diamants.recordMatch(recordBuilder.build());
@@ -397,6 +421,16 @@ public class DiamantsGame {
                         ? " §8| " + delta.getRankAfter().formatShort() + " " + delta.formatDelta()
                         : "";
                 Bukkit.broadcastMessage(" " + prefix + " " + col + dp.getName() + " §8» §b" + score + " diamants" + eloSuffix);
+            }
+        }
+        if (!this.forfeitedPlayers.isEmpty()) {
+            for (DPlayer dp : this.forfeitedPlayers.values()) {
+                if (this.playersByUuid.containsKey(dp.getPlayerUuid())) continue;
+                EloDelta delta = lastMatchDeltas.get(dp.getPlayerUuid());
+                String eloSuffix = (delta != null)
+                        ? " §8| " + delta.getRankAfter().formatShort() + " " + delta.formatDelta()
+                        : "";
+                Bukkit.broadcastMessage(" §8[Abandon] §7" + dp.getName() + eloSuffix);
             }
         }
         Bukkit.broadcastMessage("§8§m----------------------------------------");

@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 public class ScoreboardManager {
@@ -79,8 +80,9 @@ public class ScoreboardManager {
         GameManager gm = this.plugin.getGameManager();
         List<String> lines;
 
-        if (gm.getGameClass() != null && gm.getPlayer(player).isPresent()) {
-            lines = gm.getGameClass().getScoreboardLines(gm.getPlayer(player).get());
+        Optional<GamePlayer> optGp = gm.getPlayer(player);
+        if (gm.getGameClass() != null && optGp.isPresent()) {
+            lines = gm.getGameClass().getScoreboardLines(optGp.get());
         } else {
             lines = getLobbyLines(player);
         }
