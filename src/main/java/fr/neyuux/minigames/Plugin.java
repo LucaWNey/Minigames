@@ -12,7 +12,7 @@ import fr.neyuux.minigames.items.CustomItemListener;
 import fr.neyuux.minigames.listeners.GlobalListener;
 import fr.neyuux.minigames.utils.NMSUtils;
 import io.github.pr0methean.betterrandom.prng.Pcg64Random;
-import io.github.pr0methean.betterrandom.seed.DefaultSeedGenerator;
+import io.github.pr0methean.betterrandom.seed.SecureRandomSeedGenerator;
 import lombok.Getter;
 import lombok.NonNull;
 import org.bukkit.Bukkit;
@@ -31,7 +31,7 @@ public class Plugin extends JavaPlugin {
     private static Plugin INSTANCE;
     private static final String PREFIX_ARROW = " §8§l» §r";
     private static final String WORLD_NAME = "Minigames";
-    public static final Pcg64Random RANDOM = new Pcg64Random(DefaultSeedGenerator.DEFAULT_SEED_GENERATOR);
+    public static final Pcg64Random RANDOM = new Pcg64Random(SecureRandomSeedGenerator.DEFAULT_INSTANCE);
 
 
     private GameManager gameManager;
