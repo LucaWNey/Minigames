@@ -20,9 +20,13 @@ import org.bukkit.event.entity.*;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.projectiles.ProjectileSource;
+
+import java.util.UUID;
 
 public class DiamantsListener extends GameListener {
 
@@ -272,5 +276,46 @@ public class DiamantsListener extends GameListener {
         if (dPlayer == null || !game.getCurrentExpedition().getPlayers().contains(dPlayer)) return;
 
         ((DDerzekTrap) game.getTrapManager().getActiveTrap()).handlePlayerPunch(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onCinematicMove(PlayerMoveEvent event) {
+        DiamantsGame game = diamants.getCurrentGame();
+        if (game == null || game.getCurrentExpedition() == null) return;
+
+        Expedition expedition = game.getCurrentExpedition();
+        UUID uuid = event.getPlayer().getUniqueId();
+
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        if (to == null) return;
+
+        if (expedition.isCompletelyFrozen(uuid)) {
+            if (from.getX() != to.getX() || from.getY() != to.getY() || from.getZ() != to.getZ()) {
+                Location locked = from.clone();
+                locked.setYaw(to.getYaw());
+                locked.setPitch(to.getPitch());
+                event.setTo(locked);
+            }
+        } else if (expedition.isFrozenHorizontallyOnly(uuid)) {
+            if (from.getX() != to.getX() || from.getZ() != to.getZ()) {
+                Location locked = to.clone();
+                locked.setX(from.getX());
+                locked.setZ(from.getZ());
+                event.setTo(locked);
+            }
+        }
+    }
+
+    @EventHandler
+    public void onCinematicSpectate(PlayerTeleportEvent event) {
+        if (event.getCause() != PlayerTeleportEvent.TeleportCause.SPECTATE) return;
+
+        DiamantsGame game = diamants.getCurrentGame();
+        if (game == null || game.getCurrentExpedition() == null) return;
+
+        if (game.getCurrentExpedition().isCompletelyFrozen(event.getPlayer().getUniqueId())) {
+            event.setCancelled(true);
+        }
     }
 }

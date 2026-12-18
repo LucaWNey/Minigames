@@ -78,6 +78,9 @@ public class Expedition {
     private final List<BukkitTask> revelationTasks = new ArrayList<>();
     private final Map<Location, BlockState> savedRevelationBlocks = new LinkedHashMap<>();
     private Runnable skipRevelationAction = null;
+    private boolean cinematicFreeze = false;
+    private final Set<UUID> cinematicUnfrozen = new HashSet<>();
+    private final Set<UUID> horizontalOnlyFreeze = new HashSet<>();
 
 
     @Getter
@@ -144,6 +147,13 @@ public class Expedition {
         if (tdPoints == null || tdPoints.trapdoorBlocks.isEmpty()) {
             drawAndEnterNextRoom();
             return;
+        }
+
+        this.cinematicFreeze = true;
+        this.cinematicUnfrozen.clear();
+        this.horizontalOnlyFreeze.clear();
+        for (DPlayer dp : this.players) {
+            this.cinematicUnfrozen.add(dp.getPlayerUuid());
         }
 
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -368,6 +378,10 @@ public class Expedition {
                 .fadeOutTime(4)
                 .build();
 
+        this.cinematicFreeze = true;
+        this.cinematicUnfrozen.clear();
+        this.horizontalOnlyFreeze.clear();
+
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.getGameMode() == GameMode.SPECTATOR && p.getSpectatorTarget() != null) {
                 p.setSpectatorTarget(null);
@@ -418,6 +432,7 @@ public class Expedition {
                         }
                         leaver.setGameMode(GameMode.ADVENTURE);
                         GameManager.applyBaseEffects(leaver);
+                        this.cinematicUnfrozen.add(reward.player.getPlayerUuid());
                         Location stageLoc = ladderPoints.getStageLocation(index);
                         if (stageLoc != null) {
                             leaver.teleport(stageLoc);
@@ -482,6 +497,12 @@ public class Expedition {
             this.players = new ArrayList<>(onlineStaying);
             updateAllScoreboards();
 
+            this.cinematicUnfrozen.clear();
+            this.horizontalOnlyFreeze.clear();
+            for (DPlayer dp : onlineStaying) {
+                this.horizontalOnlyFreeze.add(dp.getPlayerUuid());
+            }
+
             if (this.players.isEmpty()) {
                 scheduleRevelationTask(10L, () -> {
                     clearRevelationState();
@@ -544,6 +565,8 @@ public class Expedition {
             }
 
             scheduleRevelationTask(18L, () -> {
+                this.cinematicUnfrozen.addAll(this.horizontalOnlyFreeze);
+                this.horizontalOnlyFreeze.clear();
                 openRoomTrapdoors(trapdoorPoints.trapdoorBlocks);
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     p.playSound(p.getLocation(), Sound.DOOR_OPEN, 1.2f, 0.8f);
@@ -698,6 +721,16 @@ public class Expedition {
             return true;
         }
         return false;
+    }
+
+    public boolean isCompletelyFrozen(UUID uuid) {
+        return this.cinematicFreeze
+                && !this.cinematicUnfrozen.contains(uuid)
+                && !this.horizontalOnlyFreeze.contains(uuid);
+    }
+
+    public boolean isFrozenHorizontallyOnly(UUID uuid) {
+        return this.cinematicFreeze && this.horizontalOnlyFreeze.contains(uuid);
     }
 
     private void applySafeCardEffect(Card card) {
@@ -979,6 +1012,9 @@ public class Expedition {
         }
         this.revelationTasks.clear();
         this.skipRevelationAction = null;
+        this.cinematicFreeze = false;
+        this.cinematicUnfrozen.clear();
+        this.horizontalOnlyFreeze.clear();
     }
 
     private void saveRevelationBlock(Block block) {

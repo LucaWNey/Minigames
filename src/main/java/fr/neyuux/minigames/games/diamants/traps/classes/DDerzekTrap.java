@@ -29,7 +29,7 @@ import java.util.UUID;
 public class DDerzekTrap extends DAbstractFatalTrap {
 
     private static final long CAGE_BREAK_DELAY_TICKS = 50L;
-    private static final double MOVE_SPEED = 1D;
+    private static final double MOVE_SPEED = 0.6D;
     private static final double SPEED_MULTIPLIER_PER_SECOND = 1.01;
     private static final double ATTACK_RANGE_SQ = 7.2;
     private static final double ATTACK_DAMAGE = 10.0;

@@ -390,25 +390,13 @@ public class DiamantsGame {
             String prefix = (i < rankColors.length) ? rankColors[i] : "§8#" + (i + 1);
             int score = group.get(0).getChestDiamonds();
 
-            if (group.size() == 1) {
-                DPlayer solo = group.get(0);
-                EloDelta delta = lastMatchDeltas.get(solo.getPlayerUuid());
+            for (DPlayer dp : group) {
+                String col = dp.getTeamColor() != null ? dp.getTeamColor() : "§f";
+                EloDelta delta = lastMatchDeltas.get(dp.getPlayerUuid());
                 String eloSuffix = (delta != null)
                         ? " §8| " + delta.getRankAfter().formatShort() + " " + delta.formatDelta()
                         : "";
-                Bukkit.broadcastMessage(" " + prefix + " " + formatGroupNames(group) + " §8» §b" + score + " diamants" + eloSuffix);
-            } else {
-                Bukkit.broadcastMessage(" " + prefix + " " + formatGroupNames(group) + " §8» §b" + score + " diamants");
-                if (!lastMatchDeltas.isEmpty()) {
-                    for (DPlayer dp : group) {
-                        EloDelta delta = lastMatchDeltas.get(dp.getPlayerUuid());
-                        if (delta != null) {
-                            String col = dp.getTeamColor() != null ? dp.getTeamColor() : "§f";
-                            Bukkit.broadcastMessage("   §8• " + col + dp.getName() + " §8: "
-                                    + delta.getRankAfter().formatShort() + " " + delta.formatDelta());
-                        }
-                    }
-                }
+                Bukkit.broadcastMessage(" " + prefix + " " + col + dp.getName() + " §8» §b" + score + " diamants" + eloSuffix);
             }
         }
         Bukkit.broadcastMessage("§8§m----------------------------------------");
