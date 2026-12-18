@@ -12,7 +12,7 @@ import fr.neyuux.minigames.items.CustomItemListener;
 import fr.neyuux.minigames.listeners.GlobalListener;
 import fr.neyuux.minigames.utils.NMSUtils;
 import io.github.pr0methean.betterrandom.prng.Pcg64Random;
-import io.github.pr0methean.betterrandom.seed.DefaultSeedGenerator;
+import io.github.pr0methean.betterrandom.seed.SecureRandomSeedGenerator;
 import lombok.Getter;
 import lombok.NonNull;
 import org.bukkit.Bukkit;
@@ -31,7 +31,7 @@ public class Plugin extends JavaPlugin {
     private static Plugin INSTANCE;
     private static final String PREFIX_ARROW = " §8§l» §r";
     private static final String WORLD_NAME = "Minigames";
-    public static final Pcg64Random RANDOM = new Pcg64Random(DefaultSeedGenerator.DEFAULT_SEED_GENERATOR);
+    public static final Pcg64Random RANDOM = new Pcg64Random(SecureRandomSeedGenerator.DEFAULT_INSTANCE);
 
 
     private GameManager gameManager;
@@ -58,11 +58,10 @@ public class Plugin extends JavaPlugin {
             this.getLogger().log(Level.SEVERE, "[Database] Impossible de se connecter à MySQL. Le système d'Elo fonctionnera en mode hors-ligne (non persisté).", e);
         }
 
-        EloConfig eloConfig = new EloConfig(this.getConfig());
-        this.eloManager = new EloManager(this, this.databaseManager, eloConfig);
-        this.eloManager.init();
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            this.eloManager.preloadOnlinePlayerAsync(online);
+        this.world = Bukkit.getWorld(WORLD_NAME);
+        if (this.world == null) {
+            this.getLogger().warning("Le monde '" + WORLD_NAME + "' est introuvable ! Utilisation du monde par défaut.");
+            this.world = Bukkit.getWorlds().get(0);
         }
 
         this.gameManager = new GameManager();
@@ -72,12 +71,15 @@ public class Plugin extends JavaPlugin {
         this.actionBarManager.start();
         this.chatManager = new ChatManager(this);
         this.eloDisplayManager = new EloDisplayManager(this);
-        this.eloDisplayManager.refreshAll();
-        this.world = Bukkit.getWorld(WORLD_NAME);
-        if (this.world == null) {
-            this.getLogger().warning("Le monde '" + WORLD_NAME + "' est introuvable ! Utilisation du monde par défaut.");
-            this.world = Bukkit.getWorlds().get(0);
+
+        EloConfig eloConfig = new EloConfig(this.getConfig());
+        this.eloManager = new EloManager(this, this.databaseManager, eloConfig);
+        this.eloManager.init();
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            this.eloManager.preloadOnlinePlayerAsync(online);
         }
+
+        this.eloDisplayManager.refreshAll();
 
         new GlobalListener().register();
         new CustomItemListener().register();

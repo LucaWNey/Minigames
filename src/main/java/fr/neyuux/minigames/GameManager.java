@@ -62,6 +62,7 @@ public class GameManager {
 
         this.teamManager.clearTeams();
         this.playersByUuid.clear();
+        plugin.getEloManager().purgeOfflineProfiles();
         GameTeamColor.resetNext();
 
         this.gameClass = null;
@@ -72,8 +73,8 @@ public class GameManager {
             this.processPlayer(player);
             Plugin.updateTab(player);
             plugin.getScoreboardManager().updateBoard(player);
-            plugin.getEloDisplayManager().refreshAll();
         });
+        plugin.getEloDisplayManager().refreshAll();
     }
 
     public void launchGame(Games game) {
@@ -106,8 +107,8 @@ public class GameManager {
                 this.processPlayer(gamePlayer);
                 Plugin.updateTab(player);
                 plugin.getScoreboardManager().updateBoard(player);
-                plugin.getEloDisplayManager().refreshAll();
             });
+            plugin.getEloDisplayManager().refreshAll();
 
         } catch (InstantiationException | IllegalAccessException e) {
             throw new RuntimeException(e);
@@ -185,6 +186,7 @@ public class GameManager {
         this.currentState = GameState.WAITING;
 
         this.playersByUuid.values().removeIf(gp -> !gp.isOnline());
+        plugin.getEloManager().purgeOfflineProfiles();
 
         for (GamePlayer gp : new ArrayList<>(this.playersByUuid.values())) {
             gp.clearDamagers();
@@ -197,9 +199,9 @@ public class GameManager {
             Player p = gp.getPlayer();
             if (p != null) {
                 plugin.getScoreboardManager().updateBoard(p);
-                plugin.getEloDisplayManager().refreshAll();
             }
         }
+        plugin.getEloDisplayManager().refreshAll();
     }
 
     public Collection<GamePlayer> getPlayers() {

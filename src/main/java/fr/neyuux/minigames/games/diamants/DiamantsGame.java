@@ -102,23 +102,7 @@ public class DiamantsGame {
         }
     }
 
-    private void purgeOfflineParticipants(boolean broadcastElimination) {
-        for (DPlayer dp : new ArrayList<>(this.playersByUuid.values())) {
-            if (!dp.isOnline()) {
-                String name = dp.getName();
-                String color = dp.getTeamColor() != null ? dp.getTeamColor() : "§c";
-                removeParticipant(dp);
-                Plugin.getInstance().getGameManager().getPlayers().remove(dp);
-                if (broadcastElimination) {
-                    Bukkit.broadcastMessage(Plugin.getPrefix() + color + name + " §cne s'est pas reconnecté avant la suite et est retiré de la partie.");
-                }
-            }
-        }
-    }
-
     public void startNextExpedition() {
-        purgeOfflineParticipants(currentExpeditionNumber > 0);
-
         if (currentExpeditionNumber >= Diamants.CONFIG.getExpeditionsCount()) {
             endGame();
             return;
@@ -230,9 +214,7 @@ public class DiamantsGame {
         Plugin.getInstance().getGameManager().setCurrentState(GameState.FINISHED);
         this.podiumRevealed = false;
 
-        purgeOfflineParticipants(true);
-
-        // Calcul du classement groupé par score décroissant
+        // Calcul du classement groupé par score décroissant (inclut les participants déconnectés sur leur coffre)
         this.finalRanking.clear();
         TreeMap<Integer, List<DPlayer>> grouped = new TreeMap<>(Collections.reverseOrder());
         for (DPlayer dp : playersByUuid.values()) {

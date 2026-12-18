@@ -255,7 +255,6 @@ public class EloSubCommand extends MGSubCommand {
                             + (syncMmr ? String.format(Locale.US, " §7(MMR synchronisé : §e%.1f§7)", r.getHiddenMmr()) : " §7(MMR inchangé)"));
                 })
         );
-        Plugin.getInstance().getEloDisplayManager().refreshAll();
     }
 
     private void handleSetMmr(Player sender, String label, String[] args) {

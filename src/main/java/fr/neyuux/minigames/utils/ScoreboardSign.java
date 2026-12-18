@@ -97,11 +97,10 @@ public class ScoreboardSign {
         }
 
         String old = team.getCurrentPlayer();
-        if (old != null && created && player.isOnline()) {
+        team.setValue(safeValue);
+        if (old != null && !old.equals(team.getCurrentPlayer()) && created && player.isOnline()) {
             getConnection().sendPacket(removeLinePacket(old));
         }
-
-        team.setValue(safeValue);
         sendLine(line);
     }
 
@@ -135,11 +134,14 @@ public class ScoreboardSign {
         int score = 15 - line;
         VirtualTeam val = getOrCreateTeam(line);
         PlayerConnection conn = getConnection();
+        boolean sendScorePacket = val.needsScoreUpdate();
 
         for (Packet<?> packet : val.sendLine()) {
             conn.sendPacket(packet);
         }
-        conn.sendPacket(sendScore(val.getCurrentPlayer(), score));
+        if (sendScorePacket) {
+            conn.sendPacket(sendScore(val.getCurrentPlayer(), score));
+        }
         val.reset();
     }
 
@@ -211,6 +213,10 @@ public class ScoreboardSign {
 
         public String getValue() {
             return rawValue;
+        }
+
+        public boolean needsScoreUpdate() {
+            return first || playerChanged;
         }
 
         public void setPrefix(String prefix) {

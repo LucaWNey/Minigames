@@ -5,14 +5,10 @@ import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.GamePlayer;
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.enums.GameState;
-import fr.neyuux.minigames.games.diamants.Diamants;
-import fr.neyuux.minigames.games.diamants.DiamantsGame;
-import fr.neyuux.minigames.games.diamants.Expedition;
 import fr.neyuux.minigames.interfaces.Teams;
 import fr.neyuux.minigames.teams.GameTeam;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
-import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -32,7 +28,6 @@ import org.bukkit.projectiles.ProjectileSource;
 
 import javax.annotation.Nullable;
 import java.util.Optional;
-import java.util.UUID;
 
 public class GlobalListener extends GameListener {
 
@@ -85,9 +80,9 @@ public class GlobalListener extends GameListener {
         plugin.getScoreboardManager().deleteBoard(player);
         plugin.getActionBarManager().clearPlayer(player);
         plugin.getChatManager().removePlayer(player);
-        plugin.getEloManager().unloadPlayer(player.getUniqueId());
 
         if (this.gameManager.getCurrentState() != GameState.PLAYING) {
+            plugin.getEloManager().unloadPlayer(player.getUniqueId());
             this.gameManager.getPlayer(player).ifPresent(gp -> {
                 if (gp.getTeam() != null) {
                     GameTeam team = gp.getTeam();
@@ -230,10 +225,20 @@ public class GlobalListener extends GameListener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGH)
+    @EventHandler(priority = EventPriority.MONITOR)
     public void onAsyncPreLogin(AsyncPlayerPreLoginEvent ev) {
         if (ev.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) return;
         Plugin.getInstance().getEloManager().preloadPlayer(ev.getUniqueId(), ev.getName());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerLogin(PlayerLoginEvent ev) {
+        if (ev.getResult() != PlayerLoginEvent.Result.ALLOWED) {
+            if (this.gameManager.getCurrentState() != GameState.PLAYING
+                    || !this.gameManager.getPlayer(ev.getPlayer().getUniqueId()).isPresent()) {
+                Plugin.getInstance().getEloManager().unloadPlayer(ev.getPlayer().getUniqueId());
+            }
+        }
     }
 
 

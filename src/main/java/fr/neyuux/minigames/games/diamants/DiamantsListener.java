@@ -6,13 +6,13 @@ import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.games.diamants.rooms.DRoom;
 import fr.neyuux.minigames.games.diamants.traps.classes.DDerzekTrap;
+import fr.neyuux.minigames.listeners.GlobalListener;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Enderman;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.Action;
@@ -24,7 +24,6 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.projectiles.ProjectileSource;
 
 import java.util.UUID;
 
@@ -63,15 +62,7 @@ public class DiamantsListener extends GameListener {
 
         if (event instanceof EntityDamageByEntityEvent) {
             EntityDamageByEntityEvent byEntity = (EntityDamageByEntityEvent) event;
-            Player attackerPlayer = null;
-            if (byEntity.getDamager() instanceof Player) {
-                attackerPlayer = (Player) byEntity.getDamager();
-            } else if (byEntity.getDamager() instanceof Projectile) {
-                ProjectileSource shooter = ((Projectile) byEntity.getDamager()).getShooter();
-                if (shooter instanceof Player) {
-                    attackerPlayer = (Player) shooter;
-                }
-            }
+            Player attackerPlayer = GlobalListener.resolveAttackerPlayer(byEntity.getDamager());
 
             if (attackerPlayer != null && !attackerPlayer.equals(player)) {
                 DPlayer attackerDp = game.getDPlayer(attackerPlayer);
