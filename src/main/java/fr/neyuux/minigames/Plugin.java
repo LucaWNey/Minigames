@@ -10,6 +10,7 @@ import fr.neyuux.minigames.elo.EloManager;
 import fr.neyuux.minigames.games.diamants.commands.builder.DiamantsCommand;
 import fr.neyuux.minigames.items.CustomItemListener;
 import fr.neyuux.minigames.listeners.GlobalListener;
+import fr.neyuux.minigames.utils.HeldItemHider;
 import fr.neyuux.minigames.utils.NMSUtils;
 import io.github.pr0methean.betterrandom.prng.Pcg64Random;
 import io.github.pr0methean.betterrandom.seed.SecureRandomSeedGenerator;
@@ -86,6 +87,8 @@ public class Plugin extends JavaPlugin {
 
         this.registerCommands(this.getCommandMap());
 
+        HeldItemHider.injectAll();
+
         super.onEnable();
     }
 
@@ -94,6 +97,8 @@ public class Plugin extends JavaPlugin {
         if (this.gameManager != null && this.gameManager.getGameClass() != null) {
             this.gameManager.closeGame();
         }
+        HeldItemHider.clear();
+        HeldItemHider.uninjectAll();
         if (this.scoreboardManager != null) {
             this.scoreboardManager.stop();
         }

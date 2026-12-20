@@ -7,6 +7,7 @@ import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.interfaces.Teams;
 import fr.neyuux.minigames.teams.GameTeam;
+import fr.neyuux.minigames.utils.HeldItemHider;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Entity;
@@ -36,6 +37,7 @@ public class GlobalListener extends GameListener {
     @EventHandler
     public void onJoin(PlayerJoinEvent ev) {
         Player player = ev.getPlayer();
+        HeldItemHider.inject(player);
         Optional<GamePlayer> optionalGamePlayer = this.gameManager.getPlayer(player);
         Plugin plugin = Plugin.getInstance();
 
@@ -84,6 +86,8 @@ public class GlobalListener extends GameListener {
     public void onQuit(PlayerQuitEvent ev) {
         Plugin plugin = Plugin.getInstance();
         Player player = ev.getPlayer();
+        HeldItemHider.show(player);
+        HeldItemHider.uninject(player);
         plugin.getScoreboardManager().deleteBoard(player);
         plugin.getActionBarManager().clearPlayer(player);
         plugin.getChatManager().removePlayer(player);

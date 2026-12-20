@@ -13,6 +13,7 @@ import fr.neyuux.minigames.games.diamants.rooms.DRoom;
 import fr.neyuux.minigames.games.diamants.traps.DFatalTrap;
 import fr.neyuux.minigames.listeners.GlobalListener;
 import fr.neyuux.minigames.tasks.WaitTask;
+import fr.neyuux.minigames.utils.HeldItemHider;
 import fr.neyuux.minigames.utils.NMSUtils;
 import fr.neyuux.minigames.utils.Title;
 import lombok.Getter;
@@ -378,11 +379,11 @@ public class Expedition {
             GameManager.applyBaseEffects(p);
             p.setHealth(p.getMaxHealth());
             p.setGameMode(GameMode.SPECTATOR);
+            HeldItemHider.show(p);
             if (revelationCinematic.isActive()) {
                 revelationCinematic.syncSpectatorVisibility();
             } else {
                 choicePhase.showAllToViewer(p);
-                choicePhase.hideTargetFromActiveExplorers(p);
             }
             NMSUtils.refreshViewerAfterTeleport(p);
         }
@@ -390,8 +391,11 @@ public class Expedition {
 
     public void removePlayer(DPlayer dp) {
         if (!this.players.remove(dp)) return;
-        if (dp.getPlayer() != null && !revelationCinematic.isActive()) {
-            choicePhase.showAllToViewer(dp.getPlayer());
+        if (dp.getPlayer() != null) {
+            HeldItemHider.show(dp.getPlayer());
+            if (!revelationCinematic.isActive()) {
+                choicePhase.showAllToViewer(dp.getPlayer());
+            }
         }
         updateAllScoreboards();
 
@@ -419,7 +423,6 @@ public class Expedition {
             revelationCinematic.syncSpectatorVisibility();
         } else {
             choicePhase.showAllToViewer(spectator);
-            choicePhase.hideTargetFromActiveExplorers(spectator);
         }
         NMSUtils.refreshViewerAfterTeleport(spectator);
     }
