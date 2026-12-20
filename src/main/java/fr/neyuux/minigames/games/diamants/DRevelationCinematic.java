@@ -4,6 +4,7 @@ import fr.neyuux.minigames.ActionBarManager;
 import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.games.diamants.rooms.DRoom;
+import fr.neyuux.minigames.utils.NMSUtils;
 import fr.neyuux.minigames.utils.Title;
 import fr.neyuux.minigames.utils.Zone;
 import org.bukkit.Bukkit;
@@ -71,6 +72,7 @@ class DRevelationCinematic {
                 p.teleport(tdPoints.standLoc);
             }
         }
+        NMSUtils.refreshAllViewersAfterTeleport();
 
         openRoomTrapdoors(tdPoints.trapdoorBlocks);
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -124,6 +126,7 @@ class DRevelationCinematic {
             p.playSound(p.getLocation(), Sound.NOTE_PLING, 1f, 2.0f);
             revealTitle.send(p);
         }
+        NMSUtils.refreshAllViewersAfterTeleport();
 
         this.skipAction = () -> {
             clearState();
@@ -135,7 +138,20 @@ class DRevelationCinematic {
                     expedition.setTempSpectator(dp);
                 }
             }
-            expedition.setActivePlayers(staying.stream().filter(DPlayer::isOnline).collect(Collectors.toList()));
+            List<DPlayer> onlineStaying = staying.stream().filter(DPlayer::isOnline).collect(Collectors.toList());
+            for (DPlayer dp : onlineStaying) {
+                Player p = dp.getPlayer();
+                if (p != null && p.isOnline()) {
+                    if (p.getGameMode() == GameMode.SPECTATOR && p.getSpectatorTarget() != null) {
+                        p.setSpectatorTarget(null);
+                    }
+                    p.setGameMode(GameMode.ADVENTURE);
+                    p.setHealth(p.getMaxHealth());
+                    p.setFoodLevel(20);
+                    GameManager.applyBaseEffects(p);
+                }
+            }
+            expedition.setActivePlayers(onlineStaying);
             expedition.updateAllScoreboards();
             abm.removeGlobal(Expedition.TIMER_BAR_KEY);
 
@@ -167,6 +183,7 @@ class DRevelationCinematic {
                         if (stageLoc != null) {
                             leaver.teleport(stageLoc);
                         }
+                        NMSUtils.refreshTargetForAllViewers(leaver);
                     }
 
                     String teamCol = reward.getPlayer().getTeamColor() != null ? reward.getPlayer().getTeamColor() : "§f";
@@ -272,6 +289,7 @@ class DRevelationCinematic {
                     }
                 }
             }
+            NMSUtils.refreshAllViewersAfterTeleport();
 
             Title continueTitle = Title.builder()
                     .title("§a§lDirection la suite !")

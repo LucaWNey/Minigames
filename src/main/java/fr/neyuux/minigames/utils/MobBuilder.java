@@ -71,6 +71,9 @@ public class MobBuilder<T extends LivingEntity> {
 
     public T spawn(Location location) {
         if (location == null || location.getWorld() == null) return null;
+        if (!location.getChunk().isLoaded()) {
+            location.getChunk().load();
+        }
         T entity = location.getWorld().spawn(location, entityClass);
         for (Consumer<T> modifier : modifiers) {
             modifier.accept(entity);

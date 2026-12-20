@@ -13,10 +13,12 @@ import fr.neyuux.minigames.games.diamants.rooms.DRoom;
 import fr.neyuux.minigames.games.diamants.traps.DFatalTrap;
 import fr.neyuux.minigames.listeners.GlobalListener;
 import fr.neyuux.minigames.tasks.WaitTask;
+import fr.neyuux.minigames.utils.NMSUtils;
 import fr.neyuux.minigames.utils.Title;
 import lombok.Getter;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
+import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -136,6 +138,17 @@ public class Expedition {
 
         game.getTrapManager().cleanupCurrentTrap();
         this.players.forEach(GamePlayer::clearDamagers);
+
+        for (DPlayer dp : this.players) {
+            Player p = dp.getPlayer();
+            if (p != null && p.getGameMode() == GameMode.SPECTATOR) {
+                if (p.getSpectatorTarget() != null) {
+                    p.setSpectatorTarget(null);
+                }
+                p.setGameMode(GameMode.ADVENTURE);
+                GameManager.applyBaseEffects(p);
+            }
+        }
 
         Card drawnCard = game.getDeck().draw();
         if (drawnCard == null) {
@@ -365,11 +378,17 @@ public class Expedition {
             GameManager.applyBaseEffects(p);
             p.setHealth(p.getMaxHealth());
             p.setGameMode(GameMode.SPECTATOR);
+            choicePhase.showAllToViewer(p);
+            choicePhase.hideTargetFromActiveExplorers(p);
+            NMSUtils.refreshViewerAfterTeleport(p);
         }
     }
 
     public void removePlayer(DPlayer dp) {
         if (!this.players.remove(dp)) return;
+        if (dp.getPlayer() != null) {
+            choicePhase.showAllToViewer(dp.getPlayer());
+        }
         updateAllScoreboards();
 
         if (this.players.isEmpty() && this.currentTask != null
@@ -378,6 +397,23 @@ public class Expedition {
             return;
         }
         choicePhase.checkAllReady();
+    }
+
+    public Location getSpectatorJoinLocation() {
+        for (DPlayer active : this.players) {
+            Player p = active.getPlayer();
+            if (p != null && p.isOnline() && p.getGameMode() != GameMode.SPECTATOR) {
+                return p.getLocation();
+            }
+        }
+        return this.currentRoom != null ? this.currentRoom.getSpawn() : null;
+    }
+
+    public void syncSpectatorVisibility(Player spectator) {
+        if (spectator == null) return;
+        choicePhase.showAllToViewer(spectator);
+        choicePhase.hideTargetFromActiveExplorers(spectator);
+        NMSUtils.refreshViewerAfterTeleport(spectator);
     }
 
     public boolean skipCurrentPhase() {
@@ -497,6 +533,7 @@ public class Expedition {
                 p.playSound(room.getSpawn(), room.getArriveSound(), 1f, pitch);
             }
         }
+        NMSUtils.refreshAllViewersAfterTeleport();
     }
 
     void updateAllScoreboards() {

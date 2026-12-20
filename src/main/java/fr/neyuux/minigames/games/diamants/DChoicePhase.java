@@ -230,6 +230,26 @@ class DChoicePhase {
         }
     }
 
+    void showAllToViewer(Player viewer) {
+        if (viewer == null) return;
+        for (Player target : Bukkit.getOnlinePlayers()) {
+            if (!target.equals(viewer)) {
+                viewer.showPlayer(target);
+            }
+        }
+    }
+
+    void hideTargetFromActiveExplorers(Player target) {
+        if (target == null || expedition.getPhase() != Expedition.ExpeditionPhase.CHOICE) return;
+        for (DPlayer active : expedition.getPlayers()) {
+            Player activePlayer = active.getPlayer();
+            if (activePlayer != null && !activePlayer.equals(target)) {
+                activePlayer.hidePlayer(target);
+                NMSUtils.addToTabList(activePlayer, target);
+            }
+        }
+    }
+
     void cleanup() {
         clearChoiceItems();
         ActionBarManager abm = Plugin.getInstance().getActionBarManager();

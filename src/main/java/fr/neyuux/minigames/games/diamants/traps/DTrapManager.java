@@ -6,6 +6,7 @@ import fr.neyuux.minigames.games.diamants.cards.DangerCard;
 import fr.neyuux.minigames.games.diamants.rooms.DRoom;
 import fr.neyuux.minigames.games.diamants.traps.classes.*;
 import lombok.Getter;
+import org.bukkit.entity.Player;
 
 import java.util.EnumMap;
 import java.util.List;
@@ -36,6 +37,12 @@ public class DTrapManager {
         if (trap != null) {
             this.activeTrap = trap;
             trap.trigger(expedition, room, victims, fatal);
+        }
+    }
+
+    public void showActiveTrapTo(Player player) {
+        if (this.activeTrap != null && player != null) {
+            this.activeTrap.showTo(player);
         }
     }
 

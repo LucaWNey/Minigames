@@ -41,6 +41,13 @@ public class GlobalListener extends GameListener {
 
         Plugin.updateTab(player);
 
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (!online.equals(player)) {
+                online.showPlayer(player);
+                player.showPlayer(online);
+            }
+        }
+
         if (optionalGamePlayer.isPresent()) {
             GamePlayer gamePlayer = optionalGamePlayer.get();
             gamePlayer.getWaitingMessages().forEach(player::sendMessage);

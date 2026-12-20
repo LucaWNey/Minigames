@@ -100,10 +100,7 @@ public class DiamantsListener extends GameListener {
             if (player.isDead()) {
                 player.spigot().respawn();
                 GameManager.applyBaseEffects(player);
-
-                if (game.getTrapManager().getActiveTrap() instanceof DDerzekTrap) {
-                    ((DDerzekTrap) game.getTrapManager().getActiveTrap()).showTo(player);
-                }
+                game.getTrapManager().showActiveTrapTo(player);
             }
             player.teleport(deathLoc);
             if (expedition != null && dPlayer != null) {

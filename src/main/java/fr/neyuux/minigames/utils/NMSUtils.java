@@ -1,6 +1,8 @@
 package fr.neyuux.minigames.utils;
 
+import fr.neyuux.minigames.Plugin;
 import net.minecraft.server.v1_8_R3.*;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.craftbukkit.v1_8_R3.entity.CraftEntity;
 import org.bukkit.craftbukkit.v1_8_R3.entity.CraftLivingEntity;
@@ -70,6 +72,116 @@ public final class NMSUtils {
                 PacketPlayOutPlayerInfo.EnumPlayerInfoAction.ADD_PLAYER,
                 nmsTarget
         ));
+    }
+
+    /**
+     * Retire tous les joueurs visibles dans le même monde de la liste de tracking du viewer.
+     */
+    public static void untrackVisiblePlayersForViewer(Player viewer) {
+        if (viewer == null || !viewer.isOnline()) return;
+        EntityPlayer nmsViewer = ((CraftPlayer) viewer).getHandle();
+        if (!(nmsViewer.world instanceof WorldServer)) return;
+
+        EntityTracker tracker = ((WorldServer) nmsViewer.world).getTracker();
+        for (Player target : viewer.getWorld().getPlayers()) {
+            if (target.equals(viewer) || !viewer.canSee(target)) continue;
+            EntityTrackerEntry entry = tracker.trackedEntities.get(((CraftPlayer) target).getHandle().getId());
+            if (entry != null && entry.trackedPlayers.contains(nmsViewer)) {
+                entry.clear(nmsViewer);
+            }
+        }
+    }
+
+    /**
+     * Réévalue le tracking des joueurs visibles dans le même monde pour le viewer.
+     */
+    public static void updateVisiblePlayersForViewer(Player viewer) {
+        if (viewer == null || !viewer.isOnline()) return;
+        EntityPlayer nmsViewer = ((CraftPlayer) viewer).getHandle();
+        if (!(nmsViewer.world instanceof WorldServer)) return;
+
+        EntityTracker tracker = ((WorldServer) nmsViewer.world).getTracker();
+        for (Player target : viewer.getWorld().getPlayers()) {
+            if (target.equals(viewer) || !viewer.canSee(target)) continue;
+            EntityTrackerEntry entry = tracker.trackedEntities.get(((CraftPlayer) target).getHandle().getId());
+            if (entry != null) {
+                entry.updatePlayer(nmsViewer);
+            }
+        }
+    }
+
+    /**
+     * Force la resynchronisation des entités joueurs visibles pour un viewer après téléportation.
+     */
+    public static void refreshViewerAfterTeleport(Player viewer) {
+        if (viewer == null || !viewer.isOnline()) return;
+        untrackVisiblePlayersForViewer(viewer);
+
+        Plugin plugin = Plugin.getInstance();
+        if (plugin == null || !plugin.isEnabled()) return;
+
+        Bukkit.getScheduler().runTaskLater(plugin, () -> updateVisiblePlayersForViewer(viewer), 2L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> updateVisiblePlayersForViewer(viewer), 10L);
+    }
+
+    /**
+     * Force la resynchronisation des entités joueurs pour tous les viewers connectés après téléportation.
+     */
+    public static void refreshAllViewersAfterTeleport() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            untrackVisiblePlayersForViewer(p);
+        }
+
+        Plugin plugin = Plugin.getInstance();
+        if (plugin == null || !plugin.isEnabled()) return;
+
+        Runnable refreshAll = () -> {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                updateVisiblePlayersForViewer(p);
+            }
+        };
+        Bukkit.getScheduler().runTaskLater(plugin, refreshAll, 2L);
+        Bukkit.getScheduler().runTaskLater(plugin, refreshAll, 10L);
+    }
+
+    /**
+     * Force la resynchronisation d'un joueur cible auprès de tous les viewers qui peuvent le voir.
+     */
+    public static void refreshTargetForAllViewers(Player target) {
+        if (target == null || !target.isOnline()) return;
+        EntityPlayer nmsTarget = ((CraftPlayer) target).getHandle();
+        if (!(nmsTarget.world instanceof WorldServer)) return;
+
+        EntityTracker tracker = ((WorldServer) nmsTarget.world).getTracker();
+        EntityTrackerEntry entry = tracker.trackedEntities.get(nmsTarget.getId());
+        if (entry == null) return;
+
+        for (Player viewer : target.getWorld().getPlayers()) {
+            if (viewer.equals(target) || !viewer.canSee(target)) continue;
+            EntityPlayer nmsViewer = ((CraftPlayer) viewer).getHandle();
+            if (entry.trackedPlayers.contains(nmsViewer)) {
+                entry.clear(nmsViewer);
+            }
+        }
+
+        Plugin plugin = Plugin.getInstance();
+        if (plugin == null || !plugin.isEnabled()) return;
+
+        Runnable updateTarget = () -> {
+            if (!target.isOnline()) return;
+            EntityPlayer currentNmsTarget = ((CraftPlayer) target).getHandle();
+            if (!(currentNmsTarget.world instanceof WorldServer)) return;
+            EntityTrackerEntry currentEntry = ((WorldServer) currentNmsTarget.world).getTracker()
+                    .trackedEntities.get(currentNmsTarget.getId());
+            if (currentEntry == null) return;
+
+            for (Player viewer : target.getWorld().getPlayers()) {
+                if (viewer.equals(target) || !viewer.isOnline() || !viewer.canSee(target)) continue;
+                currentEntry.updatePlayer(((CraftPlayer) viewer).getHandle());
+            }
+        };
+        Bukkit.getScheduler().runTaskLater(plugin, updateTarget, 2L);
+        Bukkit.getScheduler().runTaskLater(plugin, updateTarget, 10L);
     }
 
     /**
