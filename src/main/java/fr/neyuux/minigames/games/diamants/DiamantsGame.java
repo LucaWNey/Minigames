@@ -9,7 +9,6 @@ import fr.neyuux.minigames.elo.MatchRecord;
 import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.games.diamants.rooms.DRoomManager;
 import fr.neyuux.minigames.games.diamants.traps.DTrapManager;
-import fr.neyuux.minigames.games.diamants.traps.classes.DDerzekTrap;
 import fr.neyuux.minigames.tasks.WaitTask;
 import fr.neyuux.minigames.teams.GameTeam;
 import fr.neyuux.minigames.teams.TeamManager;
@@ -159,27 +158,20 @@ public class DiamantsGame {
             if (roomManager.getPodiumSpawn() != null) {
                 p.teleport(roomManager.getPodiumSpawn());
             }
+            NMSUtils.refreshViewerAfterTeleport(p);
+            NMSUtils.refreshTargetForAllViewers(p);
             Plugin.getInstance().getScoreboardManager().updateBoard(p);
             return;
         }
 
         if (currentExpedition != null) {
             currentExpedition.setTempSpectator(dp);
-            if (currentExpedition.getCurrentRoom() != null && currentExpedition.getCurrentRoom().getSpawn() != null) {
-                p.teleport(currentExpedition.getCurrentRoom().getSpawn());
+            Location specTarget = currentExpedition.getSpectatorJoinLocation();
+            if (specTarget != null) {
+                p.teleport(specTarget);
             }
-            if (currentExpedition.getPhase() == Expedition.ExpeditionPhase.CHOICE) {
-                for (DPlayer active : currentExpedition.getPlayers()) {
-                    Player activePlayer = active.getPlayer();
-                    if (activePlayer != null && !activePlayer.equals(p)) {
-                        activePlayer.hidePlayer(p);
-                        NMSUtils.addToTabList(activePlayer, p);
-                    }
-                }
-            }
-            if (trapManager.getActiveTrap() instanceof DDerzekTrap) {
-                ((DDerzekTrap) trapManager.getActiveTrap()).showTo(p);
-            }
+            currentExpedition.syncSpectatorVisibility(p);
+            trapManager.showActiveTrapTo(p);
             p.sendMessage(Plugin.getPrefix() + "§eTu es spectateur temporaire jusqu'à la fin de cette expédition, tu reprendras à la suivante !");
             Plugin.getInstance().getScoreboardManager().updateBoard(p);
         }
@@ -292,6 +284,7 @@ public class DiamantsGame {
             p.playSound(p.getLocation(), Sound.CHICKEN_EGG_POP, 1.2f, 1.0f);
             Plugin.getInstance().getScoreboardManager().updateBoard(p);
         }
+        NMSUtils.refreshAllViewersAfterTeleport();
 
         // révélation progressive du podium
         long delay = 50L; // suspense initial

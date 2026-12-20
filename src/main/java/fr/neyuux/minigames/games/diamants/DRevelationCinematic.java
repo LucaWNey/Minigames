@@ -4,6 +4,7 @@ import fr.neyuux.minigames.ActionBarManager;
 import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.games.diamants.rooms.DRoom;
+import fr.neyuux.minigames.utils.NMSUtils;
 import fr.neyuux.minigames.utils.Title;
 import fr.neyuux.minigames.utils.Zone;
 import org.bukkit.Bukkit;
@@ -39,6 +40,7 @@ class DRevelationCinematic {
     private boolean cinematicFreeze = false;
     private final Set<UUID> cinematicUnfrozen = new HashSet<>();
     private final Set<UUID> horizontalOnlyFreeze = new HashSet<>();
+    private boolean spectatorsHidden = false;
 
     DRevelationCinematic(Expedition expedition, DiamantsGame game) {
         this.expedition = expedition;
@@ -71,6 +73,8 @@ class DRevelationCinematic {
                 p.teleport(tdPoints.standLoc);
             }
         }
+        syncSpectatorVisibility();
+        NMSUtils.refreshAllViewersAfterTeleport();
 
         openRoomTrapdoors(tdPoints.trapdoorBlocks);
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -124,6 +128,8 @@ class DRevelationCinematic {
             p.playSound(p.getLocation(), Sound.NOTE_PLING, 1f, 2.0f);
             revealTitle.send(p);
         }
+        syncSpectatorVisibility();
+        NMSUtils.refreshAllViewersAfterTeleport();
 
         this.skipAction = () -> {
             clearState();
@@ -135,7 +141,20 @@ class DRevelationCinematic {
                     expedition.setTempSpectator(dp);
                 }
             }
-            expedition.setActivePlayers(staying.stream().filter(DPlayer::isOnline).collect(Collectors.toList()));
+            List<DPlayer> onlineStaying = staying.stream().filter(DPlayer::isOnline).collect(Collectors.toList());
+            for (DPlayer dp : onlineStaying) {
+                Player p = dp.getPlayer();
+                if (p != null && p.isOnline()) {
+                    if (p.getGameMode() == GameMode.SPECTATOR && p.getSpectatorTarget() != null) {
+                        p.setSpectatorTarget(null);
+                    }
+                    p.setGameMode(GameMode.ADVENTURE);
+                    p.setHealth(p.getMaxHealth());
+                    p.setFoodLevel(20);
+                    GameManager.applyBaseEffects(p);
+                }
+            }
+            expedition.setActivePlayers(onlineStaying);
             expedition.updateAllScoreboards();
             abm.removeGlobal(Expedition.TIMER_BAR_KEY);
 
@@ -167,6 +186,7 @@ class DRevelationCinematic {
                         if (stageLoc != null) {
                             leaver.teleport(stageLoc);
                         }
+                        syncSpectatorVisibility();
                     }
 
                     String teamCol = reward.getPlayer().getTeamColor() != null ? reward.getPlayer().getTeamColor() : "§f";
@@ -272,6 +292,8 @@ class DRevelationCinematic {
                     }
                 }
             }
+            syncSpectatorVisibility();
+            NMSUtils.refreshAllViewersAfterTeleport();
 
             Title continueTitle = Title.builder()
                     .title("§a§lDirection la suite !")
@@ -325,6 +347,46 @@ class DRevelationCinematic {
         restoreBlocks();
     }
 
+    boolean isActive() {
+        return this.cinematicFreeze;
+    }
+
+    void syncSpectatorVisibility() {
+        if (!this.cinematicFreeze) return;
+        this.spectatorsHidden = true;
+
+        Collection<? extends Player> online = Bukkit.getOnlinePlayers();
+        for (Player viewer : online) {
+            boolean viewerSpec = viewer.getGameMode() == GameMode.SPECTATOR;
+            for (Player target : online) {
+                if (target.equals(viewer)) continue;
+                boolean shouldHide = viewerSpec && target.getGameMode() == GameMode.SPECTATOR;
+                if (shouldHide) {
+                    if (viewer.canSee(target)) {
+                        viewer.hidePlayer(target);
+                        NMSUtils.addToTabList(viewer, target);
+                    }
+                } else if (!viewer.canSee(target)) {
+                    viewer.showPlayer(target);
+                }
+            }
+        }
+    }
+
+    private void restoreSpectatorVisibility() {
+        if (!this.spectatorsHidden) return;
+        this.spectatorsHidden = false;
+
+        Collection<? extends Player> online = Bukkit.getOnlinePlayers();
+        for (Player viewer : online) {
+            for (Player target : online) {
+                if (!target.equals(viewer) && !viewer.canSee(target)) {
+                    viewer.showPlayer(target);
+                }
+            }
+        }
+    }
+
     boolean isCompletelyFrozen(UUID uuid) {
         return this.cinematicFreeze
                 && !this.cinematicUnfrozen.contains(uuid)
@@ -353,6 +415,7 @@ class DRevelationCinematic {
         this.cinematicFreeze = false;
         this.cinematicUnfrozen.clear();
         this.horizontalOnlyFreeze.clear();
+        restoreSpectatorVisibility();
     }
 
     private void saveBlock(Block block) {

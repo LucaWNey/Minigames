@@ -7,6 +7,7 @@ import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.interfaces.Teams;
 import fr.neyuux.minigames.teams.GameTeam;
+import fr.neyuux.minigames.utils.HeldItemHider;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Entity;
@@ -36,10 +37,18 @@ public class GlobalListener extends GameListener {
     @EventHandler
     public void onJoin(PlayerJoinEvent ev) {
         Player player = ev.getPlayer();
+        HeldItemHider.inject(player);
         Optional<GamePlayer> optionalGamePlayer = this.gameManager.getPlayer(player);
         Plugin plugin = Plugin.getInstance();
 
         Plugin.updateTab(player);
+
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (!online.equals(player)) {
+                online.showPlayer(player);
+                player.showPlayer(online);
+            }
+        }
 
         if (optionalGamePlayer.isPresent()) {
             GamePlayer gamePlayer = optionalGamePlayer.get();
@@ -77,6 +86,8 @@ public class GlobalListener extends GameListener {
     public void onQuit(PlayerQuitEvent ev) {
         Plugin plugin = Plugin.getInstance();
         Player player = ev.getPlayer();
+        HeldItemHider.show(player);
+        HeldItemHider.uninject(player);
         plugin.getScoreboardManager().deleteBoard(player);
         plugin.getActionBarManager().clearPlayer(player);
         plugin.getChatManager().removePlayer(player);
@@ -241,6 +252,11 @@ public class GlobalListener extends GameListener {
         }
     }
 
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onGameModeChange(PlayerGameModeChangeEvent ev) {
+        HeldItemHider.setSpectatorViewer(ev.getPlayer(), ev.getNewGameMode() == GameMode.SPECTATOR);
+    }
 
     private boolean isPlaying() {
         return this.gameManager.getGameClass() != null

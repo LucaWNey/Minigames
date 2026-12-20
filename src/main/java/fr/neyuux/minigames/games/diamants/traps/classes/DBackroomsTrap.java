@@ -5,13 +5,12 @@ import fr.neyuux.minigames.games.diamants.DPlayer;
 import fr.neyuux.minigames.games.diamants.Expedition;
 import fr.neyuux.minigames.games.diamants.rooms.DRoom;
 import fr.neyuux.minigames.games.diamants.traps.DAbstractFatalTrap;
-import fr.neyuux.minigames.utils.LocationUtils;
-import fr.neyuux.minigames.utils.MobBuilder;
-import fr.neyuux.minigames.utils.NMSUtils;
+import fr.neyuux.minigames.utils.PacketEnderman;
 import org.bukkit.Bukkit;
+import org.bukkit.EntityEffect;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Sound;
-import org.bukkit.entity.Enderman;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
@@ -25,11 +24,13 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
 
     private static final long START_DELAY_TICKS = 130L;
     private static final long ATTACK_INTERVAL_TICKS = 100L;
-    private static final long REVEAL_DELAY_TICKS = 20L;
+    private static final long REVEAL_DELAY_TICKS = 30L;
     private static final long HIT_DELAY_TICKS = 12L;
     private static final double ATTACK_DAMAGE = 10.0;
 
-    private Enderman stalker;
+    private PacketEnderman stalker;
+    private UUID hiddenVictimUuid = null;
+    private boolean ambushActive = false;
     private final Set<UUID> affectedPlayers = new HashSet<>();
 
     @Override
@@ -55,34 +56,16 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
 
         replaceLaddersWithIronBars(room);
 
-        Location hideSpot = LocationUtils.randomOffset(center, 6.0, 9.0, 0.2);
-        this.stalker = MobBuilder.of(Enderman.class)
-                .name("§8§lL'Entité", false)
-                .canPickupItems(false)
-                .persistent()
-                .spawn(hideSpot);
-
-        if (this.stalker == null) return;
-        NMSUtils.setNoAI(this.stalker, true);
-        trackEntity(this.stalker);
-        hideFromAll();
-
-        //  recache 1 tick après le spawn serveur
-        trackTask(new BukkitRunnable() {
-            @Override
-            public void run() {
-                hideFromAll();
-            }
-        }.runTaskLater(Plugin.getInstance(), 1L));
+        this.stalker = new PacketEnderman(center, "§8§lL'Entité");
 
         trackTask(new BukkitRunnable() {
             @Override
             public void run() {
-                if (stalker == null || stalker.isDead() || victims.isEmpty()) {
+                if (stalker == null || victims.isEmpty()) {
                     cancel();
                     return;
                 }
-                performAttackCycle(center, victims);
+                performAttackCycle(expedition, victims);
             }
         }.runTaskTimer(Plugin.getInstance(), START_DELAY_TICKS, ATTACK_INTERVAL_TICKS));
     }
@@ -92,20 +75,38 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
         return victim.getTeamColor() + victim.getName() + " §ca été attrapé par §8§lL'Entité §c!";
     }
 
-    private void performAttackCycle(Location roomCenter, List<DPlayer> victims) {
-        List<DPlayer> alive = new ArrayList<>(victims);
+    @Override
+    public void showTo(Player player) {
+        if (this.stalker != null && this.ambushActive
+                && player != null && !player.getUniqueId().equals(this.hiddenVictimUuid)) {
+            this.stalker.showTo(player);
+        }
+    }
+
+    private void performAttackCycle(Expedition expedition, List<DPlayer> victims) {
+        List<DPlayer> alive = new ArrayList<>();
+        Set<UUID> aliveUuids = new HashSet<>();
+        for (DPlayer dp : victims) {
+            Player p = dp.getPlayer();
+            if (p != null && p.isOnline() && p.getGameMode() != GameMode.SPECTATOR) {
+                alive.add(dp);
+                aliveUuids.add(p.getUniqueId());
+            }
+        }
         if (alive.isEmpty()) return;
 
         DPlayer targetDp = alive.get(Plugin.RANDOM.nextInt(alive.size()));
         Player target = targetDp.getPlayer();
         if (target == null || !target.isOnline()) return;
 
-        // Place l'Enderman devant ou derrière la victime
-        Location ambushLoc = getAmbushLocation(target);
-        this.stalker.teleport(ambushLoc);
+        // Place l'Enderman dans le dos de la victime (sans mur)
+        this.stalker.hideFromAll();
+        this.stalker.setScreaming(false);
+        this.stalker.setLocation(findAmbushLocation(target, false));
+        this.hiddenVictimUuid = target.getUniqueId();
+        this.ambushActive = true;
 
-        // Cache pour tous, puis révèle à ~50% des autres joueurs (jamais à la victime au début)
-        hideFromAll();
+        // Révèle à ~50% des autres explorateurs en lice (jamais à la victime au début)
         List<Player> others = new ArrayList<>();
         for (DPlayer dp : alive) {
             Player p = dp.getPlayer();
@@ -117,72 +118,127 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
         int visibleCount = (others.size() + 1) / 2;
         for (int i = 0; i < visibleCount && !others.isEmpty(); i++) {
             Player viewer = others.remove(Plugin.RANDOM.nextInt(others.size()));
-            NMSUtils.showLivingEntity(viewer, this.stalker);
+            this.stalker.showTo(viewer);
         }
 
-        // Au dernier moment : la victime voit l'Enderman
+        // Révèle aussi à tous les spectateurs en ligne pour qu'ils suivent la traque
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (!online.equals(target) && !aliveUuids.contains(online.getUniqueId())) {
+                this.stalker.showTo(online);
+            }
+        }
+
+        // Au dernier moment : l'Entité apparaît devant la victime en criant
         trackTask(new BukkitRunnable() {
             @Override
             public void run() {
-                if (stalker == null || stalker.isDead() || !target.isOnline() || !victims.contains(targetDp)) {
+                if (stalker == null || !target.isOnline() || !victims.contains(targetDp)) {
+                    ambushActive = false;
+                    hiddenVictimUuid = null;
+                    if (stalker != null) {
+                        stalker.hideFromAll();
+                    }
                     return;
                 }
 
-                // Recale légèrement devant/derrière si la victime a bougé
-                stalker.teleport(getAmbushLocation(target));
-                NMSUtils.showLivingEntity(target, stalker);
-                target.playSound(target.getLocation(), Sound.ENDERMAN_SCREAM, 1.2f, 0.6f);
+                hiddenVictimUuid = null;
+                stalker.setLocation(findAmbushLocation(target, true));
+                stalker.setScreaming(true);
+                stalker.showTo(target);
+                target.getWorld().playSound(target.getLocation(), Sound.ENDERMAN_SCREAM, 1.2f, 0.6f);
 
-                // Coup 0.4s après l'apparition
+                // Coup après l'apparition
                 trackTask(new BukkitRunnable() {
                     @Override
                     public void run() {
-                        if (stalker == null || stalker.isDead()) return;
+                        if (stalker == null) return;
 
                         if (target.isOnline() && victims.contains(targetDp)) {
+                            stalker.swingArm();
+                            target.getWorld().playSound(target.getLocation(), Sound.ENDERMAN_HIT, 1.2f, 0.8f);
+                            if (target.getNoDamageTicks() > 0) {
+                                target.setNoDamageTicks(0);
+                            }
                             target.damage(ATTACK_DAMAGE);
-                            target.playSound(target.getLocation(), Sound.ENDERMAN_HIT, 1.2f, 0.8f);
+                            if (expedition == null || expedition.getPhase() != Expedition.ExpeditionPhase.FATAL_TRAP) {
+                                target.playEffect(EntityEffect.HURT);
+                            }
                         }
 
-                        // Disparaît et se téléporte loin jusqu'au prochain cycle
-                        hideFromAll();
-                        stalker.teleport(LocationUtils.randomOffset(roomCenter, 6.0, 9.0, 0.2));
+                        ambushActive = false;
+                        stalker.setScreaming(false);
+                        stalker.hideFromAll();
                     }
                 }.runTaskLater(Plugin.getInstance(), HIT_DELAY_TICKS));
             }
         }.runTaskLater(Plugin.getInstance(), REVEAL_DELAY_TICKS));
     }
 
-    private Location getAmbushLocation(Player target) {
-        Location loc = target.getLocation().clone();
-        Vector dir = loc.getDirection().setY(0);
+    private Location findAmbushLocation(Player target, boolean mustBeInFront) {
+        Location targetLoc = target.getLocation().clone();
+        double yawRad = Math.toRadians(targetLoc.getYaw());
+        Vector forward = new Vector(-Math.sin(yawRad), 0, Math.cos(yawRad));
 
-        if (dir.lengthSquared() < 0.0001) {
-            double yawRad = Math.toRadians(loc.getYaw());
-            dir = new Vector(-Math.sin(yawRad), 0, Math.cos(yawRad));
+        List<Vector> candidates = new ArrayList<>();
+        if (mustBeInFront) {
+            candidates.add(forward.clone().multiply(1.8));
+            candidates.add(forward.clone().multiply(1.4));
+            candidates.add(forward.clone().multiply(1.0));
+            candidates.add(rotateY(forward, 45).multiply(1.4));
+            candidates.add(rotateY(forward, -45).multiply(1.4));
+            candidates.add(rotateY(forward, 90).multiply(1.4));
+            candidates.add(rotateY(forward, -90).multiply(1.4));
         } else {
-            dir.normalize();
+            candidates.add(forward.clone().multiply(-1.8));
+            candidates.add(forward.clone().multiply(-1.3));
+            candidates.add(rotateY(forward, 90).multiply(1.6));
+            candidates.add(rotateY(forward, -90).multiply(1.6));
+            candidates.add(forward.clone().multiply(1.8));
         }
 
-        double distance = Plugin.RANDOM.nextBoolean() ? 1.8 : -1.8;
-        Location ambush = loc.add(dir.multiply(distance));
+        Location chosen = null;
+        for (Vector offset : candidates) {
+            Location candidate = targetLoc.clone().add(offset);
+            if (isSpaceClear(candidate)) {
+                chosen = candidate;
+                break;
+            }
+        }
 
-        Vector lookAtVictim = target.getLocation().toVector().subtract(ambush.toVector());
+        if (chosen == null) {
+            double fallbackDist = mustBeInFront ? 0.9 : -1.3;
+            chosen = targetLoc.clone().add(forward.clone().multiply(fallbackDist));
+        }
+
+        Vector lookAtVictim = targetLoc.toVector().subtract(chosen.toVector()).setY(0);
         if (lookAtVictim.lengthSquared() > 0.0001) {
-            ambush.setDirection(lookAtVictim);
+            chosen.setDirection(lookAtVictim);
         }
-        return ambush;
+        return chosen;
     }
 
-    private void hideFromAll() {
-        if (this.stalker == null) return;
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            NMSUtils.hideEntity(p, this.stalker);
-        }
+    private boolean isSpaceClear(Location loc) {
+        if (loc == null || loc.getWorld() == null) return false;
+        return !loc.getBlock().getType().isSolid()
+                && !loc.clone().add(0, 1, 0).getBlock().getType().isSolid()
+                && !loc.clone().add(0, 2, 0).getBlock().getType().isSolid();
+    }
+
+    private Vector rotateY(Vector v, double degrees) {
+        double rad = Math.toRadians(degrees);
+        double cos = Math.cos(rad);
+        double sin = Math.sin(rad);
+        return new Vector(v.getX() * cos - v.getZ() * sin, 0, v.getX() * sin + v.getZ() * cos);
     }
 
     @Override
     protected void onCleanup() {
+        this.ambushActive = false;
+        this.hiddenVictimUuid = null;
+        if (this.stalker != null) {
+            this.stalker.destroy();
+            this.stalker = null;
+        }
         Set<UUID> toRestore = new HashSet<>(this.affectedPlayers);
         for (Player online : Bukkit.getOnlinePlayers()) {
             toRestore.add(online.getUniqueId());
@@ -194,6 +250,5 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
             }
         }
         this.affectedPlayers.clear();
-        this.stalker = null;
     }
 }

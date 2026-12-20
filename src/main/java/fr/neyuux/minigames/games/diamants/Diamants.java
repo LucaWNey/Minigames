@@ -8,10 +8,10 @@ import fr.neyuux.minigames.Games;
 import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.games.diamants.cards.DangerCard;
 import fr.neyuux.minigames.games.diamants.inventories.DiamantsConfigInv;
-import fr.neyuux.minigames.games.diamants.traps.classes.DDerzekTrap;
 import fr.neyuux.minigames.interfaces.Teams;
 import fr.neyuux.minigames.teams.GameTeam;
 import fr.neyuux.minigames.teams.GameTeamColor;
+import fr.neyuux.minigames.utils.NMSUtils;
 import lombok.Getter;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -176,7 +176,9 @@ public class Diamants extends GameClass implements Teams {
             if (isGameSpec) {
                 lines.add("§fEn lice : §e" + exp.getPlayers().size() + "§7/§e" + currentGame.getPlayers().size());
             } else {
-                lines.add("§fPoche : §b" + dPlayer.getPocketDiamonds() + " ◆");
+                int displayPocket = dPlayer.getPocketDiamonds()
+                        + (exp.getPlayers().contains(dPlayer) ? exp.getChestManager().getPendingDiamonds(dPlayer.getPlayerUuid()) : 0);
+                lines.add("§fPoche : §b" + displayPocket + " ◆");
             }
             lines.add("§fRetour : §b" + exp.getDiamondsOnPath() + " ◆"
                     + (exp.getTreasuresOnPath().isEmpty() ? "" : " §6+" + exp.getTreasuresOnPath().size() + "T"));
@@ -217,13 +219,16 @@ public class Diamants extends GameClass implements Teams {
                 Expedition exp = currentGame.getCurrentExpedition();
                 Location target = (gameManager.getCurrentState() == GameState.FINISHED)
                         ? currentGame.getRoomManager().getPodiumSpawn()
-                        : (exp != null && exp.getCurrentRoom() != null ? exp.getCurrentRoom().getSpawn() : null);
+                        : (exp != null ? exp.getSpectatorJoinLocation() : null);
                 if (target != null) {
                     p.teleport(target);
                 }
-                if (currentGame.getTrapManager().getActiveTrap() instanceof DDerzekTrap) {
-                    ((DDerzekTrap) currentGame.getTrapManager().getActiveTrap()).showTo(p);
+                if (exp != null) {
+                    exp.syncSpectatorVisibility(p);
+                } else {
+                    NMSUtils.refreshViewerAfterTeleport(p);
                 }
+                currentGame.getTrapManager().showActiveTrapTo(p);
             }
         }
     }

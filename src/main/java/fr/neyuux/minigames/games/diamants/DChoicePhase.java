@@ -4,7 +4,7 @@ import fr.neyuux.minigames.ActionBarManager;
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.items.CustomItemStack;
 import fr.neyuux.minigames.tasks.WaitTask;
-import fr.neyuux.minigames.utils.NMSUtils;
+import fr.neyuux.minigames.utils.HeldItemHider;
 import fr.neyuux.minigames.utils.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -30,8 +30,6 @@ class DChoicePhase {
     }
 
     WaitTask start(Runnable onFinished) {
-        hidePlayersFromEachOther();
-
         ActionBarManager abm = Plugin.getInstance().getActionBarManager();
         Title explorerTitle = Title.builder()
                 .title("§e§lFaites votre choix !")
@@ -48,12 +46,16 @@ class DChoicePhase {
                 .fadeOutTime(5)
                 .build();
 
+        HeldItemHider.injectAll();
         for (DPlayer dp : expedition.getPlayers()) {
             dp.setChoice(DPlayer.Choice.UNDECIDED);
             dp.setReady(false);
+            Player p = dp.getPlayer();
+            if (p != null) {
+                HeldItemHider.hide(p);
+            }
             giveChoiceItems(dp);
 
-            Player p = dp.getPlayer();
             if (p != null) {
                 p.playSound(p.getLocation(), Sound.NOTE_PLING, 1f, 1.2f);
                 explorerTitle.send(p);
@@ -207,19 +209,6 @@ class DChoicePhase {
         }
     }
 
-    void hidePlayersFromEachOther() {
-        for (DPlayer viewerDp : expedition.getPlayers()) {
-            Player viewer = viewerDp.getPlayer();
-            if (viewer == null) continue;
-            for (Player target : Bukkit.getOnlinePlayers()) {
-                if (!target.equals(viewer)) {
-                    viewer.hidePlayer(target);
-                    NMSUtils.addToTabList(viewer, target);
-                }
-            }
-        }
-    }
-
     void showAllPlayers() {
         for (Player viewer : Bukkit.getOnlinePlayers()) {
             for (Player target : Bukkit.getOnlinePlayers()) {
@@ -230,8 +219,18 @@ class DChoicePhase {
         }
     }
 
+    void showAllToViewer(Player viewer) {
+        if (viewer == null) return;
+        for (Player target : Bukkit.getOnlinePlayers()) {
+            if (!target.equals(viewer)) {
+                viewer.showPlayer(target);
+            }
+        }
+    }
+
     void cleanup() {
         clearChoiceItems();
+        HeldItemHider.clear();
         ActionBarManager abm = Plugin.getInstance().getActionBarManager();
         Bukkit.getOnlinePlayers().forEach(p -> abm.removePlayer(p, CHOICE_BAR_KEY));
         showAllPlayers();

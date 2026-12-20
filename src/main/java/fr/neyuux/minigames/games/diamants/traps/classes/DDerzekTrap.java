@@ -95,6 +95,7 @@ public class DDerzekTrap extends DAbstractFatalTrap {
         return victim.getTeamColor() + victim.getName() + " §ca été découpé par §bDerzerk_ §c!";
     }
 
+    @Override
     public void showTo(Player player) {
         if (this.derzekNpc != null) {
             this.derzekNpc.showTo(player);
