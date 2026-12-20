@@ -378,15 +378,19 @@ public class Expedition {
             GameManager.applyBaseEffects(p);
             p.setHealth(p.getMaxHealth());
             p.setGameMode(GameMode.SPECTATOR);
-            choicePhase.showAllToViewer(p);
-            choicePhase.hideTargetFromActiveExplorers(p);
+            if (revelationCinematic.isActive()) {
+                revelationCinematic.syncSpectatorVisibility();
+            } else {
+                choicePhase.showAllToViewer(p);
+                choicePhase.hideTargetFromActiveExplorers(p);
+            }
             NMSUtils.refreshViewerAfterTeleport(p);
         }
     }
 
     public void removePlayer(DPlayer dp) {
         if (!this.players.remove(dp)) return;
-        if (dp.getPlayer() != null) {
+        if (dp.getPlayer() != null && !revelationCinematic.isActive()) {
             choicePhase.showAllToViewer(dp.getPlayer());
         }
         updateAllScoreboards();
@@ -411,8 +415,12 @@ public class Expedition {
 
     public void syncSpectatorVisibility(Player spectator) {
         if (spectator == null) return;
-        choicePhase.showAllToViewer(spectator);
-        choicePhase.hideTargetFromActiveExplorers(spectator);
+        if (revelationCinematic.isActive()) {
+            revelationCinematic.syncSpectatorVisibility();
+        } else {
+            choicePhase.showAllToViewer(spectator);
+            choicePhase.hideTargetFromActiveExplorers(spectator);
+        }
         NMSUtils.refreshViewerAfterTeleport(spectator);
     }
 

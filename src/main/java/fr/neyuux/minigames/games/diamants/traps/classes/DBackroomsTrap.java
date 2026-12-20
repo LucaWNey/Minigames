@@ -24,7 +24,7 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
 
     private static final long START_DELAY_TICKS = 130L;
     private static final long ATTACK_INTERVAL_TICKS = 100L;
-    private static final long REVEAL_DELAY_TICKS = 20L;
+    private static final long REVEAL_DELAY_TICKS = 30L;
     private static final long HIT_DELAY_TICKS = 12L;
     private static final double ATTACK_DAMAGE = 10.0;
 

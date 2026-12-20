@@ -176,7 +176,9 @@ public class Diamants extends GameClass implements Teams {
             if (isGameSpec) {
                 lines.add("§fEn lice : §e" + exp.getPlayers().size() + "§7/§e" + currentGame.getPlayers().size());
             } else {
-                lines.add("§fPoche : §b" + dPlayer.getPocketDiamonds() + " ◆");
+                int displayPocket = dPlayer.getPocketDiamonds()
+                        + (exp.getPlayers().contains(dPlayer) ? exp.getChestManager().getPendingDiamonds(dPlayer.getPlayerUuid()) : 0);
+                lines.add("§fPoche : §b" + displayPocket + " ◆");
             }
             lines.add("§fRetour : §b" + exp.getDiamondsOnPath() + " ◆"
                     + (exp.getTreasuresOnPath().isEmpty() ? "" : " §6+" + exp.getTreasuresOnPath().size() + "T"));
