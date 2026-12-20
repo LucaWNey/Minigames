@@ -253,6 +253,11 @@ public class GlobalListener extends GameListener {
     }
 
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onGameModeChange(PlayerGameModeChangeEvent ev) {
+        HeldItemHider.setSpectatorViewer(ev.getPlayer(), ev.getNewGameMode() == GameMode.SPECTATOR);
+    }
+
     private boolean isPlaying() {
         return this.gameManager.getGameClass() != null
                 && this.gameManager.getCurrentState() == GameState.PLAYING;

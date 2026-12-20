@@ -187,7 +187,6 @@ class DRevelationCinematic {
                             leaver.teleport(stageLoc);
                         }
                         syncSpectatorVisibility();
-                        NMSUtils.refreshTargetForAllViewers(leaver);
                     }
 
                     String teamCol = reward.getPlayer().getTeamColor() != null ? reward.getPlayer().getTeamColor() : "§f";

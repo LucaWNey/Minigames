@@ -46,6 +46,7 @@ class DChoicePhase {
                 .fadeOutTime(5)
                 .build();
 
+        HeldItemHider.injectAll();
         for (DPlayer dp : expedition.getPlayers()) {
             dp.setChoice(DPlayer.Choice.UNDECIDED);
             dp.setReady(false);

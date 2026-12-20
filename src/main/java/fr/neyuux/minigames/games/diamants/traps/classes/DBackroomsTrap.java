@@ -30,6 +30,7 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
 
     private PacketEnderman stalker;
     private UUID hiddenVictimUuid = null;
+    private boolean ambushActive = false;
     private final Set<UUID> affectedPlayers = new HashSet<>();
 
     @Override
@@ -76,7 +77,7 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
 
     @Override
     public void showTo(Player player) {
-        if (this.stalker != null && this.stalker.isVisible()
+        if (this.stalker != null && this.ambushActive
                 && player != null && !player.getUniqueId().equals(this.hiddenVictimUuid)) {
             this.stalker.showTo(player);
         }
@@ -103,6 +104,7 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
         this.stalker.setScreaming(false);
         this.stalker.setLocation(findAmbushLocation(target, false));
         this.hiddenVictimUuid = target.getUniqueId();
+        this.ambushActive = true;
 
         // Révèle à ~50% des autres explorateurs en lice (jamais à la victime au début)
         List<Player> others = new ArrayList<>();
@@ -131,6 +133,7 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
             @Override
             public void run() {
                 if (stalker == null || !target.isOnline() || !victims.contains(targetDp)) {
+                    ambushActive = false;
                     hiddenVictimUuid = null;
                     if (stalker != null) {
                         stalker.hideFromAll();
@@ -162,6 +165,7 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
                             }
                         }
 
+                        ambushActive = false;
                         stalker.setScreaming(false);
                         stalker.hideFromAll();
                     }
@@ -229,6 +233,7 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
 
     @Override
     protected void onCleanup() {
+        this.ambushActive = false;
         this.hiddenVictimUuid = null;
         if (this.stalker != null) {
             this.stalker.destroy();

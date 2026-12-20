@@ -11,6 +11,7 @@ import net.minecraft.server.v1_8_R3.PacketPlayOutEntityEquipment;
 import net.minecraft.server.v1_8_R3.PacketPlayOutNamedEntitySpawn;
 import net.minecraft.server.v1_8_R3.PlayerConnection;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
 import org.bukkit.craftbukkit.v1_8_R3.inventory.CraftItemStack;
@@ -19,15 +20,17 @@ import org.bukkit.entity.Player;
 import java.lang.reflect.Field;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Masque l'item tenu en main (slot 0) de joueurs ciblés aux autres clients via le pipeline Netty.
+ * Masque l'item tenu en main (slot 0) de joueurs ciblés aux autres clients non-spectateurs via le pipeline Netty.
  */
 public final class HeldItemHider {
 
     private static final String HANDLER_NAME = "mg_hide_held_item";
     private static final Set<Integer> HIDDEN_ENTITY_IDS = ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> SPECTATOR_VIEWERS = ConcurrentHashMap.newKeySet();
 
     private static final Field EQUIP_ENTITY_ID;
     private static final Field EQUIP_SLOT;
@@ -61,6 +64,14 @@ public final class HeldItemHider {
     }
 
     public static void inject(Player player) {
+        if (player == null) return;
+        UUID viewerUuid = player.getUniqueId();
+        if (player.getGameMode() == GameMode.SPECTATOR) {
+            SPECTATOR_VIEWERS.add(viewerUuid);
+        } else {
+            SPECTATOR_VIEWERS.remove(viewerUuid);
+        }
+
         Channel channel = getChannel(player);
         if (channel == null || !channel.isOpen()) return;
 
@@ -68,7 +79,7 @@ public final class HeldItemHider {
             if (!channel.isOpen()) return;
             ChannelPipeline pipeline = channel.pipeline();
             if (pipeline.get(HANDLER_NAME) == null && pipeline.get("packet_handler") != null) {
-                pipeline.addBefore("packet_handler", HANDLER_NAME, createHandler());
+                pipeline.addBefore("packet_handler", HANDLER_NAME, createHandler(viewerUuid));
             }
         };
 
@@ -86,6 +97,9 @@ public final class HeldItemHider {
     }
 
     public static void uninject(Player player) {
+        if (player == null) return;
+        SPECTATOR_VIEWERS.remove(player.getUniqueId());
+
         Channel channel = getChannel(player);
         if (channel == null || !channel.isOpen()) return;
 
@@ -108,17 +122,31 @@ public final class HeldItemHider {
         for (Player player : Bukkit.getOnlinePlayers()) {
             uninject(player);
         }
+        SPECTATOR_VIEWERS.clear();
+    }
+
+    public static void setSpectatorViewer(Player viewer, boolean spectator) {
+        if (viewer == null) return;
+        UUID uuid = viewer.getUniqueId();
+        if (spectator) {
+            if (SPECTATOR_VIEWERS.add(uuid)) {
+                sendAllHiddenRealItemsTo(viewer);
+            }
+        } else {
+            if (SPECTATOR_VIEWERS.remove(uuid)) {
+                sendAllHiddenNullItemsTo(viewer);
+            }
+        }
     }
 
     public static void hide(Player target) {
         if (target == null || !target.isOnline()) return;
         int entityId = target.getEntityId();
         HIDDEN_ENTITY_IDS.add(entityId);
-        injectAll();
 
         PacketPlayOutEntityEquipment packet = new PacketPlayOutEntityEquipment(entityId, 0, null);
         for (Player viewer : Bukkit.getOnlinePlayers()) {
-            if (!viewer.equals(target)) {
+            if (!viewer.equals(target) && !isSpectatorViewer(viewer)) {
                 NMSUtils.sendPacket(viewer, packet);
             }
         }
@@ -143,15 +171,48 @@ public final class HeldItemHider {
         }
     }
 
-    private static void sendRealHeldItem(Player target) {
+    private static boolean isSpectatorViewer(Player viewer) {
+        return viewer == null
+                || viewer.getGameMode() == GameMode.SPECTATOR
+                || SPECTATOR_VIEWERS.contains(viewer.getUniqueId());
+    }
+
+    private static ItemStack getNmsHeldItem(Player target) {
         org.bukkit.inventory.ItemStack hand = target.getItemInHand();
-        ItemStack nmsHand = (hand == null || hand.getType() == Material.AIR)
+        return (hand == null || hand.getType() == Material.AIR)
                 ? null
                 : CraftItemStack.asNMSCopy(hand);
-        PacketPlayOutEntityEquipment packet = new PacketPlayOutEntityEquipment(target.getEntityId(), 0, nmsHand);
+    }
+
+    private static void sendRealHeldItem(Player target) {
+        PacketPlayOutEntityEquipment packet = new PacketPlayOutEntityEquipment(
+                target.getEntityId(), 0, getNmsHeldItem(target)
+        );
         for (Player viewer : Bukkit.getOnlinePlayers()) {
-            if (!viewer.equals(target)) {
+            if (!viewer.equals(target) && !isSpectatorViewer(viewer)) {
                 NMSUtils.sendPacket(viewer, packet);
+            }
+        }
+    }
+
+    private static void sendAllHiddenRealItemsTo(Player viewer) {
+        if (viewer == null || !viewer.isOnline() || HIDDEN_ENTITY_IDS.isEmpty()) return;
+        for (Player target : Bukkit.getOnlinePlayers()) {
+            if (!target.equals(viewer) && HIDDEN_ENTITY_IDS.contains(target.getEntityId())) {
+                NMSUtils.sendPacket(viewer, new PacketPlayOutEntityEquipment(
+                        target.getEntityId(), 0, getNmsHeldItem(target)
+                ));
+            }
+        }
+    }
+
+    private static void sendAllHiddenNullItemsTo(Player viewer) {
+        if (viewer == null || !viewer.isOnline() || HIDDEN_ENTITY_IDS.isEmpty()) return;
+        for (Player target : Bukkit.getOnlinePlayers()) {
+            if (!target.equals(viewer) && HIDDEN_ENTITY_IDS.contains(target.getEntityId())) {
+                NMSUtils.sendPacket(viewer, new PacketPlayOutEntityEquipment(
+                        target.getEntityId(), 0, null
+                ));
             }
         }
     }
@@ -164,11 +225,11 @@ public final class HeldItemHider {
         return connection.networkManager.channel;
     }
 
-    private static ChannelOutboundHandlerAdapter createHandler() {
+    private static ChannelOutboundHandlerAdapter createHandler(UUID viewerUuid) {
         return new ChannelOutboundHandlerAdapter() {
             @Override
             public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
-                if (!HIDDEN_ENTITY_IDS.isEmpty()) {
+                if (!HIDDEN_ENTITY_IDS.isEmpty() && !SPECTATOR_VIEWERS.contains(viewerUuid)) {
                     if (msg instanceof PacketPlayOutEntityEquipment
                             && EQUIP_ENTITY_ID != null && EQUIP_SLOT != null) {
                         int entityId = EQUIP_ENTITY_ID.getInt(msg);
