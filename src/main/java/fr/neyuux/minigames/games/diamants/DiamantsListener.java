@@ -233,7 +233,15 @@ public class DiamantsListener extends GameListener {
         if (dPlayer != null && game.hasParticipant(dPlayer)) {
             Expedition expedition = game.getCurrentExpedition();
             if (expedition == null || expedition.getPhase() != Expedition.ExpeditionPhase.REVELATION) {
-                dPlayer.losePocketDiamonds();
+                int pending = (expedition != null && expedition.getPlayers().contains(dPlayer))
+                        ? expedition.getChestManager().getPendingDiamonds(dPlayer.getPlayerUuid())
+                        : 0;
+                int lost = dPlayer.losePocketDiamonds();
+                if (pending > 0) {
+                    dPlayer.recordDiamondsLost(pending);
+                    lost += pending;
+                }
+                game.addDiamondsLost(lost);
             }
             dPlayer.setTempSpectator(true);
             dPlayer.setReady(false);

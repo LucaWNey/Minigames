@@ -7,6 +7,7 @@ import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.elo.EloDelta;
 import fr.neyuux.minigames.elo.MatchRecord;
 import fr.neyuux.minigames.enums.GameState;
+import fr.neyuux.minigames.games.diamants.cards.DangerCard;
 import fr.neyuux.minigames.games.diamants.rooms.DRoomManager;
 import fr.neyuux.minigames.games.diamants.traps.DTrapManager;
 import fr.neyuux.minigames.tasks.WaitTask;
@@ -43,6 +44,9 @@ public class DiamantsGame {
     private int currentExpeditionNumber = 0;
     private Expedition currentExpedition;
     private int treasureCount = 0;
+    private final List<String> fatalTrapsTriggered = new ArrayList<>();
+    private int totalRounds = 0;
+    private int totalDiamondsLost = 0;
     private boolean podiumRevealed = false;
     private final List<List<DPlayer>> finalRanking = new ArrayList<>();
     private long matchStartedAtMs = 0L;
@@ -65,6 +69,9 @@ public class DiamantsGame {
         deck.fillDefault();
         deck.shuffle();
         treasureCount = 0;
+        fatalTrapsTriggered.clear();
+        totalRounds = 0;
+        totalDiamondsLost = 0;
         currentExpeditionNumber = 0;
 
         TeamManager teamManager = Plugin.getInstance().getGameManager().getTeamManager();
@@ -186,6 +193,22 @@ public class DiamantsGame {
         this.treasureCount++;
     }
 
+    public void recordFatalTrap(DangerCard.DangerCardType type) {
+        if (type != null) {
+            this.fatalTrapsTriggered.add(type.name());
+        }
+    }
+
+    public void incrementTotalRounds() {
+        this.totalRounds++;
+    }
+
+    public void addDiamondsLost(int amount) {
+        if (amount > 0) {
+            this.totalDiamondsLost += amount;
+        }
+    }
+
     public void forceStop() {
         if (currentExpedition != null) {
             currentExpedition.cancel();
@@ -231,11 +254,21 @@ public class DiamantsGame {
                 .endedAt(System.currentTimeMillis())
                 .meta("expeditions_played", this.currentExpeditionNumber)
                 .meta("expeditions_configured", Diamants.CONFIG.getExpeditionsCount())
-                .meta("treasures_claimed", this.treasureCount);
+                .meta("treasures_claimed", this.treasureCount)
+                .meta("fatal_traps_triggered", new ArrayList<>(this.fatalTrapsTriggered))
+                .meta("total_rounds", this.totalRounds)
+                .meta("total_diamonds_lost", this.totalDiamondsLost);
 
         for (List<DPlayer> group : this.finalRanking) {
             for (DPlayer dp : group) {
                 recordBuilder.playerStat(dp.getPlayerUuid(), "chest_diamonds", dp.getChestDiamonds());
+                recordBuilder.playerStat(dp.getPlayerUuid(), "diamonds_lost_in_pocket", dp.getDiamondsLostInPocket());
+                recordBuilder.playerStat(dp.getPlayerUuid(), "trap_deaths", dp.getTrapDeaths());
+                recordBuilder.playerStat(dp.getPlayerUuid(), "total_returns", dp.getTotalReturns());
+                recordBuilder.playerStat(dp.getPlayerUuid(), "solo_returns", dp.getSoloReturns());
+                recordBuilder.playerStat(dp.getPlayerUuid(), "treasures_claimed", dp.getTreasuresClaimed());
+                recordBuilder.playerStat(dp.getPlayerUuid(), "max_pocket_banked", dp.getMaxPocketBanked());
+                recordBuilder.playerStat(dp.getPlayerUuid(), "rounds_survived", dp.getRoundsSurvived());
             }
         }
 
