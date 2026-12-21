@@ -28,7 +28,6 @@ import java.util.*;
 public class MatchHistoryInv implements InventoryProvider {
 
     public static final int PAGE_SIZE = 28; // Lignes 1..4, colonnes 1..7
-    private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 
     private final UUID targetUuid;
     private final String targetName;
@@ -60,38 +59,39 @@ public class MatchHistoryInv implements InventoryProvider {
         int offset = safePage * PAGE_SIZE;
 
         // On demande PAGE_SIZE + 1 résultats pour savoir s'il existe une page suivante
-        plugin.getEloManager().fetchMatchHistoryAsync(targetUuid, gameId, PAGE_SIZE + 1, offset).thenAccept(rows ->
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    if (!viewer.isOnline()) return;
+        plugin.getEloManager().fetchMatchHistoryAsync(targetUuid, gameId, PAGE_SIZE + 1, offset).thenAccept(rows -> {
+            if (!plugin.isEnabled()) return;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!viewer.isOnline()) return;
 
-                    boolean next = rows.size() > PAGE_SIZE;
-                    List<MatchRepository.DetailedMatchHistoryRow> pageRows = next
-                            ? new ArrayList<>(rows.subList(0, PAGE_SIZE))
-                            : rows;
+                boolean next = rows.size() > PAGE_SIZE;
+                List<MatchRepository.DetailedMatchHistoryRow> pageRows = next
+                        ? new ArrayList<>(rows.subList(0, PAGE_SIZE))
+                        : rows;
 
-                    String filterLabel = (gameId == null || EloConfig.GLOBAL_GAME_ID.equalsIgnoreCase(gameId))
-                            ? "Global"
-                            : formatShortGameName(gameId);
+                String filterLabel = (gameId == null || EloConfig.GLOBAL_GAME_ID.equalsIgnoreCase(gameId))
+                        ? "Global"
+                        : formatShortGameName(gameId);
 
-                    String title = "§6§lHistorique §8- §f" + targetName;
-                    if (title.length() > 32) {
-                        title = "§6§lHist. §8- §f" + targetName;
-                    }
-                    if (title.length() > 32) {
-                        title = title.substring(0, 32);
-                    }
+                String title = "§6§lHistorique §8- §f" + targetName;
+                if (title.length() > 32) {
+                    title = "§6§lHist. §8- §f" + targetName;
+                }
+                if (title.length() > 32) {
+                    title = title.substring(0, 32);
+                }
 
-                    SmartInventory inv = SmartInventory.builder()
-                            .id("match_history_" + targetUuid + "_" + filterLabel + "_" + safePage)
-                            .provider(new MatchHistoryInv(targetUuid, targetName, gameId, safePage, pageRows, next))
-                            .size(6, 9)
-                            .title(title)
-                            .closeable(true)
-                            .build();
+                SmartInventory inv = SmartInventory.builder()
+                        .id("match_history_" + targetUuid + "_" + filterLabel + "_" + safePage)
+                        .provider(new MatchHistoryInv(targetUuid, targetName, gameId, safePage, pageRows, next))
+                        .size(6, 9)
+                        .title(title)
+                        .closeable(true)
+                        .build();
 
-                    inv.open(viewer);
-                })
-        );
+                inv.open(viewer);
+            });
+        });
     }
 
     @Override
@@ -154,7 +154,10 @@ public class MatchHistoryInv implements InventoryProvider {
             for (int row = 1; row <= 4 && index < this.matches.size(); row++) {
                 for (int col = 1; col <= 7 && index < this.matches.size(); col++) {
                     MatchRepository.DetailedMatchHistoryRow match = this.matches.get(index++);
-                    contents.set(row, col, ClickableItem.empty(buildMatchItem(match)));
+                    contents.set(row, col, ClickableItem.of(buildMatchItem(match), ev -> {
+                        player.playSound(player.getLocation(), Sound.CLICK, 0.8f, 1.2f);
+                        MatchDetailInv.openAsync(player, match, this.targetUuid, this.targetName, this.selectedGameId, this.page);
+                    }));
                 }
             }
         }
@@ -199,7 +202,7 @@ public class MatchHistoryInv implements InventoryProvider {
         int amount = Math.max(1, Math.min(64, match.getPlacement()));
 
         List<String> lore = new ArrayList<>();
-        String dateStr = match.getEndedAtMs() > 0 ? DATE_FORMAT.format(new Date(match.getEndedAtMs())) : "Inconnue";
+        String dateStr = formatDate(match.getEndedAtMs());
 
         // 1. Informations générales
         lore.add("§8§m------------------------");
@@ -214,11 +217,7 @@ public class MatchHistoryInv implements InventoryProvider {
 
         if (match.isRanked()) {
             EloConfig cfg = Plugin.getInstance().getEloManager().getConfig();
-            RankDisplay after = RankDisplay.resolve(match.getPointsAfter(), cfg, null);
-            String deltaStr = match.getPointsDelta() > 0 ? "§a+" + match.getPointsDelta()
-                    : (match.getPointsDelta() < 0 ? "§c" + match.getPointsDelta() : "§7±0");
-            String unit = after.getTier().isHasDivisions() ? "LP" : "pts";
-            lore.add(" §8• §fElo §8: " + after.formatShort() + " §8(" + deltaStr + " " + unit + "§8)");
+            lore.add(formatEloLine(match.getPointsAfter(), match.getPointsDelta(), cfg));
         }
 
         // 2. Podium (+ placement du joueur s'il est hors podium)
@@ -254,6 +253,7 @@ public class MatchHistoryInv implements InventoryProvider {
         }
 
         lore.add("§8§m------------------------");
+        lore.add(" §8» §eCliquer pour voir les détails");
 
         CustomItemStack item = new CustomItemStack(icon, amount)
                 .setDisplayName(formatGamePrefix(match.getGameId()) + " §8- " + formatPlaceTag(match.getPlacement())
@@ -268,72 +268,116 @@ public class MatchHistoryInv implements InventoryProvider {
 
     private List<String> buildGameSpecificLore(String gameId, @Nullable String statsJson, @Nullable String metadataJson) {
         List<String> lines = new ArrayList<>();
+        lines.addAll(buildPlayerStatsLore(gameId, statsJson));
+        if (Games.DIAMANTS.name().equalsIgnoreCase(gameId)) {
+            lines.addAll(buildMatchMetadataLore(gameId, metadataJson, false));
+        }
+        return lines;
+    }
+
+    static List<String> buildPlayerStatsLore(String gameId, @Nullable String statsJson) {
+        List<String> lines = new ArrayList<>();
         JsonObject stats = parseJsonObject(statsJson);
-        JsonObject meta = parseJsonObject(metadataJson);
+        if (stats == null) {
+            return lines;
+        }
 
         if (Games.DIAMANTS.name().equalsIgnoreCase(gameId)) {
-            if (stats != null) {
-                if (stats.has("chest_diamonds")) {
-                    lines.add(" §8• §fDiamants en coffre §8: §b" + stats.get("chest_diamonds").getAsInt() + " ◆");
-                }
-                if (stats.has("treasures_claimed")) {
-                    lines.add(" §8• §fTrésors récupérés §8: §6" + stats.get("treasures_claimed").getAsInt());
-                }
-                if (stats.has("diamonds_lost_in_pocket")) {
-                    lines.add(" §8• §fDiamants perdus §8: §c" + stats.get("diamonds_lost_in_pocket").getAsInt() + " ◆");
-                }
-                if (stats.has("max_pocket_banked")) {
-                    lines.add(" §8• §fMeilleur retour §8: §a" + stats.get("max_pocket_banked").getAsInt() + " ◆");
-                }
-                if (stats.has("total_returns")) {
-                    String solo = stats.has("solo_returns") ? " §7(dont §e" + stats.get("solo_returns").getAsInt() + " §7solo)" : "";
-                    lines.add(" §8• §fRetours §8: §e" + stats.get("total_returns").getAsInt() + solo);
-                }
-                if (stats.has("trap_deaths")) {
-                    lines.add(" §8• §fMorts sur piège §8: §c" + stats.get("trap_deaths").getAsInt());
-                }
-                if (stats.has("rounds_survived")) {
-                    lines.add(" §8• §fManches survécues §8: §e" + stats.get("rounds_survived").getAsInt());
-                }
+            if (stats.has("chest_diamonds")) {
+                lines.add(" §8• §fDiamants en coffre §8: §b" + stats.get("chest_diamonds").getAsInt() + " ◆");
             }
-            if (meta != null) {
-                if (meta.has("expeditions_played")) {
-                    int played = meta.get("expeditions_played").getAsInt();
-                    int configured = meta.has("expeditions_configured")
-                            ? meta.get("expeditions_configured").getAsInt()
-                            : played;
-                    // On masque le cas standard 5/5 affiché sur presque toutes les parties
-                    if (played != configured || configured != 5) {
-                        String cfg = meta.has("expeditions_configured") ? "/" + configured : "";
-                        lines.add(" §8• §fExpéditions §8: §e" + played + cfg);
-                    }
-                }
-                if (meta.has("treasures_claimed")) {
-                    lines.add(" §8• §fTrésors (partie) §8: §6" + meta.get("treasures_claimed").getAsInt());
-                }
-                if (meta.has("fatal_traps_triggered") && meta.get("fatal_traps_triggered").isJsonArray()) {
-                    JsonArray arr = meta.getAsJsonArray("fatal_traps_triggered");
-                    if (arr.size() > 0) {
-                        List<String> traps = new ArrayList<>();
-                        for (JsonElement el : arr) traps.add(el.getAsString());
-                        lines.add(" §8• §fCalamités §8: §c" + String.join("§7, §c", traps));
-                    }
-                }
+            if (stats.has("treasures_claimed")) {
+                lines.add(" §8• §fTrésors récupérés §8: §6" + stats.get("treasures_claimed").getAsInt());
+            }
+            if (stats.has("diamonds_lost_in_pocket")) {
+                lines.add(" §8• §fDiamants perdus §8: §c" + stats.get("diamonds_lost_in_pocket").getAsInt() + " ◆");
+            }
+            if (stats.has("max_pocket_banked")) {
+                lines.add(" §8• §fMeilleur retour §8: §a" + stats.get("max_pocket_banked").getAsInt() + " ◆");
+            }
+            if (stats.has("total_returns")) {
+                String solo = stats.has("solo_returns") ? " §7(dont §e" + stats.get("solo_returns").getAsInt() + " §7solo)" : "";
+                lines.add(" §8• §fRetours §8: §e" + stats.get("total_returns").getAsInt() + solo);
+            }
+            if (stats.has("trap_deaths")) {
+                lines.add(" §8• §fMorts sur piège §8: §c" + stats.get("trap_deaths").getAsInt());
+            }
+            if (stats.has("rounds_survived")) {
+                lines.add(" §8• §fManches survécues §8: §e" + stats.get("rounds_survived").getAsInt());
             }
             return lines;
         }
 
         // Affichage générique automatique pour les futurs mini-jeux
-        if (stats != null) {
-            for (Map.Entry<String, JsonElement> entry : stats.entrySet()) {
+        for (Map.Entry<String, JsonElement> entry : stats.entrySet()) {
+            lines.add(" §8• §f" + prettifyKey(entry.getKey()) + " §8: §e" + formatJsonValue(entry.getValue()));
+        }
+        return lines;
+    }
+
+    static List<String> buildMatchMetadataLore(String gameId, @Nullable String metadataJson, boolean detailView) {
+        List<String> lines = new ArrayList<>();
+        JsonObject meta = parseJsonObject(metadataJson);
+        if (meta == null) {
+            return lines;
+        }
+
+        if (Games.DIAMANTS.name().equalsIgnoreCase(gameId)) {
+            if (meta.has("expeditions_played")) {
+                int played = meta.get("expeditions_played").getAsInt();
+                int configured = meta.has("expeditions_configured")
+                        ? meta.get("expeditions_configured").getAsInt()
+                        : played;
+                // On masque le cas standard 5/5 affiché sur presque toutes les parties
+                if (played != configured || configured != 5) {
+                    String cfg = meta.has("expeditions_configured") ? "/" + configured : "";
+                    lines.add(" §8• §fExpéditions §8: §e" + played + cfg);
+                }
+            }
+            if (detailView && meta.has("total_rounds")) {
+                lines.add(" §8• §fManches jouées §8: §e" + meta.get("total_rounds").getAsInt());
+            }
+            if (meta.has("treasures_claimed")) {
+                String label = detailView ? "Trésors récupérés" : "Trésors (partie)";
+                lines.add(" §8• §f" + label + " §8: §6" + meta.get("treasures_claimed").getAsInt());
+            }
+            if (detailView && meta.has("total_diamonds_lost")) {
+                lines.add(" §8• §fDiamants perdus §8: §c" + meta.get("total_diamonds_lost").getAsInt() + " ◆");
+            }
+            if (meta.has("fatal_traps_triggered") && meta.get("fatal_traps_triggered").isJsonArray()) {
+                JsonArray arr = meta.getAsJsonArray("fatal_traps_triggered");
+                if (arr.size() > 0) {
+                    List<String> traps = new ArrayList<>();
+                    for (JsonElement el : arr) {
+                        traps.add(el.getAsString());
+                    }
+                    lines.add(" §8• §fCalamités §8: §c" + String.join("§7, §c", traps));
+                } else if (detailView) {
+                    lines.add(" §8• §fCalamités §8: §7Aucune");
+                }
+            }
+            return lines;
+        }
+
+        // Affichage générique automatique pour les futurs mini-jeux en vue détaillée
+        if (detailView) {
+            for (Map.Entry<String, JsonElement> entry : meta.entrySet()) {
                 lines.add(" §8• §f" + prettifyKey(entry.getKey()) + " §8: §e" + formatJsonValue(entry.getValue()));
             }
         }
         return lines;
     }
 
+    static String formatEloLine(int pointsAfter, int pointsDelta, EloConfig cfg) {
+        RankDisplay after = RankDisplay.resolve(pointsAfter, cfg, null);
+        String deltaStr = pointsDelta > 0 ? "§a+" + pointsDelta
+                : (pointsDelta < 0 ? "§c" + pointsDelta : "§7±0");
+        String unit = after.getTier().isHasDivisions() ? "LP" : "pts";
+        return " §8• §fElo §8: " + after.formatShort() + " §8(" + deltaStr + " " + unit + "§8)";
+    }
+
     @Nullable
-    private JsonObject parseJsonObject(@Nullable String json) {
+    static JsonObject parseJsonObject(@Nullable String json) {
         if (json == null || json.trim().isEmpty()) return null;
         try {
             JsonElement element = new JsonParser().parse(json);
@@ -343,7 +387,7 @@ public class MatchHistoryInv implements InventoryProvider {
         }
     }
 
-    private String formatJsonValue(JsonElement el) {
+    static String formatJsonValue(JsonElement el) {
         if (el.isJsonArray()) {
             List<String> vals = new ArrayList<>();
             for (JsonElement item : el.getAsJsonArray()) {
@@ -354,13 +398,13 @@ public class MatchHistoryInv implements InventoryProvider {
         return el.isJsonPrimitive() ? el.getAsString() : el.toString();
     }
 
-    private String prettifyKey(String key) {
+    static String prettifyKey(String key) {
         String spaced = key.replace('_', ' ');
         return spaced.isEmpty() ? key : Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
     }
 
     @Nullable
-    private static Games parseGame(String gameId) {
+    static Games parseGame(String gameId) {
         if (gameId == null) return null;
         try {
             return Games.valueOf(gameId.toUpperCase());
@@ -369,7 +413,7 @@ public class MatchHistoryInv implements InventoryProvider {
         }
     }
 
-    private static String formatGamePrefix(String gameId) {
+    static String formatGamePrefix(String gameId) {
         Games g = parseGame(gameId);
         return (g != null && g != Games.NONE) ? g.getPrefix() : "§f" + gameId;
     }
@@ -379,7 +423,7 @@ public class MatchHistoryInv implements InventoryProvider {
         return (g != null) ? g.name() : gameId;
     }
 
-    private static String formatPlaceTag(int place) {
+    static String formatPlaceTag(int place) {
         switch (place) {
             case 1: return "§6§l#1";
             case 2: return "§7§l#2";
@@ -388,7 +432,11 @@ public class MatchHistoryInv implements InventoryProvider {
         }
     }
 
-    private static String formatDuration(int totalSeconds) {
+    static String formatDate(long epochMs) {
+        return epochMs > 0 ? new SimpleDateFormat("dd/MM/yyyy HH:mm").format(new Date(epochMs)) : "Inconnue";
+    }
+
+    static String formatDuration(int totalSeconds) {
         if (totalSeconds <= 0) return "0s";
         int minutes = totalSeconds / 60;
         int seconds = totalSeconds % 60;

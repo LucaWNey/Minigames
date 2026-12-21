@@ -243,6 +243,51 @@ public class MatchRepository {
         return rows;
     }
 
+    public List<MatchPlayerDetailRow> findMatchPlayers(long matchId) throws SQLException {
+        String sql = "SELECT mp.player_uuid, p.last_name, mp.placement, mp.team_id, "
+                + "mp.points_before, mp.points_after, mp.points_delta, mp.stats "
+                + "FROM mg_match_players mp "
+                + "JOIN mg_players p ON p.uuid = mp.player_uuid "
+                + "WHERE mp.match_id = ? "
+                + "ORDER BY mp.placement ASC, p.last_name ASC";
+
+        List<MatchPlayerDetailRow> players = new ArrayList<>();
+        try (Connection conn = db.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, matchId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    players.add(new MatchPlayerDetailRow(
+                            UUID.fromString(rs.getString("player_uuid")),
+                            rs.getString("last_name"),
+                            rs.getInt("placement"),
+                            rs.getString("team_id"),
+                            rs.getInt("points_before"),
+                            rs.getInt("points_after"),
+                            rs.getInt("points_delta"),
+                            rs.getString("stats")
+                    ));
+                }
+            }
+        }
+        return players;
+    }
+
+    @Getter
+    @AllArgsConstructor
+    public static class MatchPlayerDetailRow {
+        private final UUID playerUuid;
+        private final String playerName;
+        private final int placement;
+        @Nullable
+        private final String teamId;
+        private final int pointsBefore;
+        private final int pointsAfter;
+        private final int pointsDelta;
+        @Nullable
+        private final String statsJson;
+    }
+
     @Getter
     @AllArgsConstructor
     public static class PodiumEntry {
