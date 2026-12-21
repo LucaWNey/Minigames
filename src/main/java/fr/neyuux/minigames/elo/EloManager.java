@@ -167,11 +167,12 @@ public class EloManager {
 
     /**
      * Enregistre le résultat d'une partie :
+     * - Ignore les parties à moins de 2 joueurs (tests / solo) sans rien sauvegarder en base.
      * - Calcule les deltas immédiatement en mémoire (0 ms de blocage sur le main thread).
      * - Persiste les ratings + l'historique du match en asynchrone dans MySQL.
      */
     public Map<UUID, EloDelta> recordMatch(MatchRecord record) {
-        if (record == null || record.getGame() == Games.NONE || record.getTotalPlayers() == 0) {
+        if (record == null || record.getGame() == Games.NONE || record.getTotalPlayers() < 2) {
             return Collections.emptyMap();
         }
 
@@ -189,11 +190,15 @@ public class EloManager {
             }
         }
 
+        if (currentRatings.size() < 2) {
+            return Collections.emptyMap();
+        }
+
         Map<UUID, EloDelta> deltas = new LinkedHashMap<>();
         List<RatingRepository.RatingRow> ratingsToSave = new ArrayList<>();
         List<MatchRepository.MatchPlayerInsert> matchPlayersToSave = new ArrayList<>();
 
-        boolean applyElo = record.isRanked() && currentRatings.size() >= 2;
+        boolean applyElo = record.isRanked();
 
         if (applyElo) {
             Map<UUID, EloCalculator.CalculationResult> calcResults = calculator.calculate(
@@ -255,7 +260,7 @@ public class EloManager {
             }
 
         } else {
-            // Partie non classée ou solo : on enregistre uniquement l'historique sans toucher à l'Elo
+            // Partie non classée : on enregistre uniquement l'historique sans toucher à l'Elo
             int place = 1;
             for (List<UUID> group : record.getRanking()) {
                 if (group == null || group.isEmpty()) continue;

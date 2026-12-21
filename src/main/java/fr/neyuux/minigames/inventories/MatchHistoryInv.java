@@ -298,8 +298,15 @@ public class MatchHistoryInv implements InventoryProvider {
             }
             if (meta != null) {
                 if (meta.has("expeditions_played")) {
-                    String cfg = meta.has("expeditions_configured") ? "/" + meta.get("expeditions_configured").getAsInt() : "";
-                    lines.add(" §8• §fExpéditions §8: §e" + meta.get("expeditions_played").getAsInt() + cfg);
+                    int played = meta.get("expeditions_played").getAsInt();
+                    int configured = meta.has("expeditions_configured")
+                            ? meta.get("expeditions_configured").getAsInt()
+                            : played;
+                    // On masque le cas standard 5/5 affiché sur presque toutes les parties
+                    if (played != configured || configured != 5) {
+                        String cfg = meta.has("expeditions_configured") ? "/" + configured : "";
+                        lines.add(" §8• §fExpéditions §8: §e" + played + cfg);
+                    }
                 }
                 if (meta.has("treasures_claimed")) {
                     lines.add(" §8• §fTrésors (partie) §8: §6" + meta.get("treasures_claimed").getAsInt());
