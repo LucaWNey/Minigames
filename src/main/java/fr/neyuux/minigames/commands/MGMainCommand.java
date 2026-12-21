@@ -28,6 +28,7 @@ public class MGMainCommand extends MGCommand {
         this.addSubCommand(new TeamsSubCommand(plugin));
         this.addSubCommand(new EloSubCommand(plugin));
         this.addSubCommand(new TopSubCommand(plugin));
+        this.addSubCommand(new HistorySubCommand(plugin));
     }
 
     @Override

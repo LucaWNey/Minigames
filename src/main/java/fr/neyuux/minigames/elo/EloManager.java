@@ -383,6 +383,24 @@ public class EloManager {
         });
     }
 
+    public CompletableFuture<List<MatchRepository.DetailedMatchHistoryRow>> fetchMatchHistoryAsync(
+            UUID playerUuid, @javax.annotation.Nullable String gameId, int limit, int offset
+    ) {
+        if (!db.isConnected()) {
+            return CompletableFuture.completedFuture(Collections.emptyList());
+        }
+
+        String filter = (gameId == null || EloConfig.GLOBAL_GAME_ID.equalsIgnoreCase(gameId)) ? null : gameId;
+        return db.supplyAsync(() -> {
+            try {
+                return matchRepository.findDetailedMatchesByPlayer(playerUuid, filter, limit, offset);
+            } catch (SQLException e) {
+                getLogger().log(Level.WARNING, "[Elo] Erreur lors de la récupération de l'historique de " + playerUuid, e);
+                return Collections.emptyList();
+            }
+        });
+    }
+
     /**
      * Modifie l'Elo (rankPoints) d'un joueur pour un mini-jeu.
      * Si syncMmr == true, ajuste automatiquement le MMR caché au MMR de référence de ce rang.

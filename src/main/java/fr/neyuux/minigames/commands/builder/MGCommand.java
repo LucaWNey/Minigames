@@ -116,7 +116,7 @@ public abstract class MGCommand implements TabExecutor {
     @NonNull
     protected Optional<MGSubCommand> getSubCommand(String subCommandName) {
         return this.subCommands.stream()
-                .filter(subCommand -> subCommand.getName().equalsIgnoreCase(subCommandName))
+                .filter(subCommand -> subCommand.matches(subCommandName))
                 .findAny();
     }
 
