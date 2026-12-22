@@ -31,7 +31,7 @@ public class PlayerRepository {
     }
 
     public Optional<PlayerIdentity> findByName(String name) throws SQLException {
-        String sql = "SELECT uuid, last_name FROM mg_players WHERE LOWER(last_name) = LOWER(?) LIMIT 1";
+        String sql = "SELECT uuid, last_name FROM mg_players WHERE last_name = ? ORDER BY last_seen DESC LIMIT 1";
         try (Connection conn = db.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, name);

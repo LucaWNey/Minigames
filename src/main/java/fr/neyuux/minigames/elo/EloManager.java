@@ -65,15 +65,36 @@ public class EloManager {
         });
     }
 
+    public boolean isDatabaseConnected() {
+        return db.isConnected();
+    }
+
     /**
      * Appelé depuis AsyncPlayerPreLoginEvent (déjà hors thread principal).
      */
     public void preloadPlayer(UUID uuid, String name) {
+        PlayerEloProfile existing = profileCache.get(uuid);
+        if (existing != null && existing.isPersistenceSafe()) {
+            existing.setLastName(name);
+            if (db.isConnected() && name != null && !"Inconnu".equals(name)) {
+                db.runWriteAsync(() -> {
+                    try {
+                        playerRepository.upsertPlayer(uuid, name);
+                    } catch (SQLException e) {
+                        getLogger().log(Level.WARNING, "[Elo] Impossible de mettre à jour le pseudo de " + name + " (" + uuid + ")", e);
+                    }
+                });
+            }
+            return;
+        }
+
         PlayerEloProfile profile = new PlayerEloProfile(uuid, name);
 
         if (db.isConnected()) {
             try {
-                playerRepository.upsertPlayer(uuid, name);
+                if (name != null && !"Inconnu".equals(name)) {
+                    playerRepository.upsertPlayer(uuid, name);
+                }
                 Map<String, RatingRepository.RatingRow> rows = ratingRepository.findAllByPlayer(uuid);
                 for (RatingRepository.RatingRow row : rows.values()) {
                     profile.putRating(EloRating.fromRow(row));
@@ -81,11 +102,6 @@ public class EloManager {
                 profile.setPersistenceSafe(true);
             } catch (SQLException e) {
                 getLogger().log(Level.WARNING, "[Elo] Impossible de charger le profil de " + name + " (" + uuid + ")", e);
-                PlayerEloProfile existing = profileCache.get(uuid);
-                if (existing != null && existing.isPersistenceSafe()) {
-                    existing.setLastName(name);
-                    return;
-                }
                 profile.setPersistenceSafe(false);
             }
         }
@@ -261,10 +277,13 @@ public class EloManager {
 
         } else {
             // Partie non classée : on enregistre uniquement l'historique sans toucher à l'Elo
+            Set<UUID> seen = new HashSet<>();
             int place = 1;
             for (List<UUID> group : record.getRanking()) {
                 if (group == null || group.isEmpty()) continue;
+                int addedInGroup = 0;
                 for (UUID uuid : group) {
+                    if (uuid == null || !seen.add(uuid)) continue;
                     EloRating current = currentRatings.get(uuid);
                     if (current == null) continue;
                     matchPlayersToSave.add(new MatchRepository.MatchPlayerInsert(
@@ -278,8 +297,11 @@ public class EloManager {
                             current.getHiddenMmr(),
                             record.getPlayerStatsJson(uuid)
                     ));
+                    addedInGroup++;
                 }
-                place += group.size();
+                if (addedInGroup > 0) {
+                    place += addedInGroup;
+                }
             }
         }
 
@@ -294,10 +316,13 @@ public class EloManager {
         );
 
         if (db.isConnected()) {
-            db.runAsync(() -> {
+            db.runWriteAsync(() -> {
                 try {
                     for (Map.Entry<UUID, String> entry : playerNames.entrySet()) {
-                        playerRepository.upsertPlayer(entry.getKey(), entry.getValue());
+                        String playerName = entry.getValue();
+                        if (playerName != null && !"Inconnu".equals(playerName)) {
+                            playerRepository.upsertPlayer(entry.getKey(), playerName);
+                        }
                     }
                     if (!ratingsToSave.isEmpty()) {
                         ratingRepository.upsertBatch(ratingsToSave);
@@ -356,7 +381,7 @@ public class EloManager {
     /**
      * Récupère le classement top pour un jeu donné (ou GLOBAL) en asynchrone.
      */
-    public CompletableFuture<List<LeaderboardEntry>> fetchTopAsync(String gameId, int limit, int offset) {
+    public CompletableFuture<List<LeaderboardEntry>> fetchTopAsync(String gameId, int limit, long offset) {
         if (!db.isConnected()) {
             return CompletableFuture.completedFuture(Collections.emptyList());
         }
@@ -438,11 +463,20 @@ public class EloManager {
 
             PlayerEloProfile fetched = optProfile.get();
             PlayerEloProfile profile = profileCache.getOrDefault(fetched.getPlayerUuid(), fetched);
+            if (db.isConnected() && !profile.isPersistenceSafe()) {
+                getLogger().warning("[Elo] Modification d'Elo refusée pour " + targetName + " : profil non préchargé depuis la BDD.");
+                return CompletableFuture.completedFuture(Optional.empty());
+            }
 
+            EloRating previousRating;
+            EloRating previousGlobal;
             EloRating snapshot;
             EloRating globalSnapshot;
             synchronized (profile) {
-                EloRating updated = profile.getOrCreateRating(game, config).copy();
+                previousRating = profile.getOrCreateRating(game, config).copy();
+                previousGlobal = profile.getGlobalRating(config).copy();
+
+                EloRating updated = previousRating.copy();
                 updated.setRankPoints(safePoints);
                 updated.setPeakPoints(Math.max(updated.getPeakPoints(), safePoints));
 
@@ -461,16 +495,21 @@ public class EloManager {
                 return CompletableFuture.completedFuture(Optional.of(snapshot));
             }
 
-            return db.supplyAsync(() -> {
+            return db.supplyWriteAsync(() -> {
                 try {
                     ratingRepository.upsertBatch(Arrays.asList(snapshot.toRow(), globalSnapshot.toRow()));
                     refreshDynamicTiersSync(game.name());
                     refreshDynamicTiersSync(EloConfig.GLOBAL_GAME_ID);
                     this.scheduleDisplayRefresh();
+                    return Optional.of(snapshot);
                 } catch (SQLException e) {
+                    synchronized (profile) {
+                        profile.putRating(previousRating);
+                        profile.putRating(previousGlobal);
+                    }
                     getLogger().log(Level.SEVERE, "[Elo] Erreur lors de la modification d'Elo pour " + targetName, e);
+                    return Optional.empty();
                 }
-                return Optional.of(snapshot);
             });
         });
     }
@@ -479,7 +518,7 @@ public class EloManager {
      * Modifie directement le MMR caché d'un joueur pour un mini-jeu.
      */
     public CompletableFuture<Optional<EloRating>> setPlayerMmrAsync(String targetName, Games game, double newMmr) {
-        if (game == Games.NONE) {
+        if (game == Games.NONE || !Double.isFinite(newMmr)) {
             return CompletableFuture.completedFuture(Optional.empty());
         }
         double safeMmr = Math.max(config.getMinHiddenMmr(), newMmr);
@@ -491,11 +530,20 @@ public class EloManager {
 
             PlayerEloProfile fetched = optProfile.get();
             PlayerEloProfile profile = profileCache.getOrDefault(fetched.getPlayerUuid(), fetched);
+            if (db.isConnected() && !profile.isPersistenceSafe()) {
+                getLogger().warning("[Elo] Modification de MMR refusée pour " + targetName + " : profil non préchargé depuis la BDD.");
+                return CompletableFuture.completedFuture(Optional.empty());
+            }
 
+            EloRating previousRating;
+            EloRating previousGlobal;
             EloRating snapshot;
             EloRating globalSnapshot;
             synchronized (profile) {
-                EloRating updated = profile.getOrCreateRating(game, config).copy();
+                previousRating = profile.getOrCreateRating(game, config).copy();
+                previousGlobal = profile.getGlobalRating(config).copy();
+
+                EloRating updated = previousRating.copy();
                 updated.setHiddenMmr(safeMmr);
 
                 profile.putRating(updated);
@@ -507,13 +555,18 @@ public class EloManager {
                 return CompletableFuture.completedFuture(Optional.of(snapshot));
             }
 
-            return db.supplyAsync(() -> {
+            return db.supplyWriteAsync(() -> {
                 try {
                     ratingRepository.upsertBatch(Arrays.asList(snapshot.toRow(), globalSnapshot.toRow()));
+                    return Optional.of(snapshot);
                 } catch (SQLException e) {
+                    synchronized (profile) {
+                        profile.putRating(previousRating);
+                        profile.putRating(previousGlobal);
+                    }
                     getLogger().log(Level.SEVERE, "[Elo] Erreur lors de la modification de MMR pour " + targetName, e);
+                    return Optional.empty();
                 }
-                return Optional.of(snapshot);
             });
         });
     }

@@ -35,6 +35,7 @@ public class MatchRepository {
         try (Connection conn = db.getConnection()) {
             boolean previousAutoCommit = conn.getAutoCommit();
             conn.setAutoCommit(false);
+            boolean committed = false;
 
             try {
                 long matchId;
@@ -90,12 +91,24 @@ public class MatchRepository {
                 }
 
                 conn.commit();
+                committed = true;
                 return matchId;
-            } catch (SQLException e) {
-                conn.rollback();
-                throw e;
+            } catch (Throwable e) {
+                if (!committed) {
+                    try {
+                        conn.rollback();
+                    } catch (SQLException re) {
+                        e.addSuppressed(re);
+                    }
+                }
+                if (e instanceof SQLException) throw (SQLException) e;
+                if (e instanceof RuntimeException) throw (RuntimeException) e;
+                throw (Error) e;
             } finally {
-                conn.setAutoCommit(previousAutoCommit);
+                try {
+                    conn.setAutoCommit(previousAutoCommit);
+                } catch (SQLException ignored) {
+                }
             }
         }
     }
@@ -157,86 +170,87 @@ public class MatchRepository {
         if (gameId != null) {
             sql.append("AND m.game_id = ? ");
         }
-        sql.append("ORDER BY m.ended_at DESC LIMIT ? OFFSET ?");
+        sql.append("ORDER BY m.ended_at DESC, m.id DESC LIMIT ? OFFSET ?");
 
         List<DetailedMatchHistoryRow> rows = new ArrayList<>();
         List<Long> matchIds = new ArrayList<>();
 
-        try (Connection conn = db.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
-            int idx = 1;
-            ps.setString(idx++, playerUuid.toString());
-            if (gameId != null) {
-                ps.setString(idx++, gameId);
-            }
-            ps.setInt(idx++, limit);
-            ps.setInt(idx, offset);
+        try (Connection conn = db.getConnection()) {
+            try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+                int idx = 1;
+                ps.setString(idx++, playerUuid.toString());
+                if (gameId != null) {
+                    ps.setString(idx++, gameId);
+                }
+                ps.setInt(idx++, limit);
+                ps.setInt(idx, offset);
 
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    long matchId = rs.getLong("id");
-                    Timestamp endedAt = rs.getTimestamp("ended_at");
-                    matchIds.add(matchId);
-                    rows.add(new DetailedMatchHistoryRow(
-                            matchId,
-                            rs.getString("game_id"),
-                            rs.getBoolean("ranked"),
-                            rs.getInt("player_count"),
-                            rs.getInt("duration_seconds"),
-                            endedAt != null ? endedAt.getTime() : 0L,
-                            rs.getInt("placement"),
-                            rs.getString("team_id"),
-                            rs.getInt("points_before"),
-                            rs.getInt("points_after"),
-                            rs.getInt("points_delta"),
-                            rs.getString("metadata"),
-                            rs.getString("stats"),
-                            new ArrayList<>()
-                    ));
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        long matchId = rs.getLong("id");
+                        Timestamp endedAt = rs.getTimestamp("ended_at");
+                        matchIds.add(matchId);
+                        rows.add(new DetailedMatchHistoryRow(
+                                matchId,
+                                rs.getString("game_id"),
+                                rs.getBoolean("ranked"),
+                                rs.getInt("player_count"),
+                                rs.getInt("duration_seconds"),
+                                endedAt != null ? endedAt.getTime() : 0L,
+                                rs.getInt("placement"),
+                                rs.getString("team_id"),
+                                rs.getInt("points_before"),
+                                rs.getInt("points_after"),
+                                rs.getInt("points_delta"),
+                                rs.getString("metadata"),
+                                rs.getString("stats"),
+                                new ArrayList<>()
+                        ));
+                    }
                 }
             }
-        }
 
-        if (matchIds.isEmpty()) {
-            return rows;
-        }
+            if (matchIds.isEmpty()) {
+                return rows;
+            }
 
-        // Récupération groupée des podiums (placement <= 3)
-        StringBuilder placeholders = new StringBuilder();
-        for (int i = 0; i < matchIds.size(); i++) {
-            if (i > 0) placeholders.append(',');
-            placeholders.append('?');
-        }
-
-        String podiumSql = "SELECT mp.match_id, mp.placement, p.last_name, mp.team_id "
-                + "FROM mg_match_players mp "
-                + "JOIN mg_players p ON p.uuid = mp.player_uuid "
-                + "WHERE mp.match_id IN (" + placeholders + ") AND mp.placement <= 3 "
-                + "ORDER BY mp.placement ASC, p.last_name ASC";
-
-        java.util.Map<Long, List<PodiumEntry>> podiumByMatch = new java.util.HashMap<>();
-        try (Connection conn = db.getConnection();
-             PreparedStatement ps = conn.prepareStatement(podiumSql)) {
+            // Récupération groupée des podiums (placement <= 3) sur la même connexion
+            StringBuilder placeholders = new StringBuilder();
             for (int i = 0; i < matchIds.size(); i++) {
-                ps.setLong(i + 1, matchIds.get(i));
+                if (i > 0) placeholders.append(',');
+                placeholders.append('?');
             }
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    long matchId = rs.getLong("match_id");
-                    podiumByMatch.computeIfAbsent(matchId, k -> new ArrayList<>())
-                            .add(new PodiumEntry(
-                                    rs.getInt("placement"),
-                                    rs.getString("last_name"),
-                                    rs.getString("team_id")
-                            ));
+
+            String podiumSql = "SELECT mp.match_id, mp.player_uuid, mp.placement, p.last_name, mp.team_id "
+                    + "FROM mg_match_players mp "
+                    + "JOIN mg_players p ON p.uuid = mp.player_uuid "
+                    + "WHERE mp.match_id IN (" + placeholders + ") AND mp.placement <= 3 "
+                    + "ORDER BY mp.placement ASC, p.last_name ASC";
+
+            java.util.Map<Long, List<PodiumEntry>> podiumByMatch = new java.util.HashMap<>();
+            try (PreparedStatement ps = conn.prepareStatement(podiumSql)) {
+                for (int i = 0; i < matchIds.size(); i++) {
+                    ps.setLong(i + 1, matchIds.get(i));
+                }
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        long matchId = rs.getLong("match_id");
+                        podiumByMatch.computeIfAbsent(matchId, k -> new ArrayList<>())
+                                .add(new PodiumEntry(
+                                        UUID.fromString(rs.getString("player_uuid")),
+                                        rs.getInt("placement"),
+                                        rs.getString("last_name"),
+                                        rs.getString("team_id")
+                                ));
+                    }
                 }
             }
-        }
 
-        for (DetailedMatchHistoryRow row : rows) {
-            List<PodiumEntry> podium = podiumByMatch.get(row.getMatchId());
-            if (podium != null) {
-                row.getPodium().addAll(podium);
+            for (DetailedMatchHistoryRow row : rows) {
+                List<PodiumEntry> podium = podiumByMatch.get(row.getMatchId());
+                if (podium != null) {
+                    row.getPodium().addAll(podium);
+                }
             }
         }
 
@@ -291,6 +305,7 @@ public class MatchRepository {
     @Getter
     @AllArgsConstructor
     public static class PodiumEntry {
+        private final UUID playerUuid;
         private final int placement;
         private final String playerName;
         @Nullable

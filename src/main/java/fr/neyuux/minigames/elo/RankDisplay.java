@@ -33,7 +33,8 @@ public class RankDisplay {
         int safePoints = Math.max(0, rankPoints);
 
         if (safePoints >= config.getProdigyThreshold()) {
-            RankTier resolvedTier = (dynamicOverride == RankTier.THE_ONE || dynamicOverride == RankTier.PARAGON)
+            RankTier resolvedTier = (safePoints >= config.getHighRankMinPoints()
+                    && (dynamicOverride == RankTier.THE_ONE || dynamicOverride == RankTier.PARAGON))
                     ? dynamicOverride
                     : RankTier.PRODIGY;
             int prodigyPts = safePoints - config.getProdigyThreshold();

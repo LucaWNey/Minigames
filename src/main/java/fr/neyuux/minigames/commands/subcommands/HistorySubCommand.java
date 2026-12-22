@@ -43,22 +43,28 @@ public class HistorySubCommand extends MGSubCommand {
             }
         }
 
+        if (!plugin.getEloManager().isDatabaseConnected()) {
+            player.sendMessage(Plugin.getPrefix() + "§cLa base de données est actuellement indisponible.");
+            return;
+        }
+
         final String finalTargetName = targetName;
         final String finalGameId = EloConfig.GLOBAL_GAME_ID.equalsIgnoreCase(requestedGameId) ? null : requestedGameId;
 
-        plugin.getEloManager().fetchProfileByNameAsync(finalTargetName).thenAccept(optProfile ->
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    if (!player.isOnline()) return;
+        plugin.getEloManager().fetchProfileByNameAsync(finalTargetName).thenAccept(optProfile -> {
+            if (!plugin.isEnabled()) return;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!player.isOnline()) return;
 
-                    if (!optProfile.isPresent()) {
-                        player.sendMessage(Plugin.getPrefix() + "§cAucun joueur trouvé pour §e" + finalTargetName + "§c.");
-                        return;
-                    }
+                if (!optProfile.isPresent()) {
+                    player.sendMessage(Plugin.getPrefix() + "§cAucun joueur trouvé pour §e" + finalTargetName + "§c.");
+                    return;
+                }
 
-                    PlayerEloProfile profile = optProfile.get();
-                    MatchHistoryInv.openAsync(player, profile.getPlayerUuid(), profile.getLastName(), finalGameId, 0);
-                })
-        );
+                PlayerEloProfile profile = optProfile.get();
+                MatchHistoryInv.openAsync(player, profile.getPlayerUuid(), profile.getLastName(), finalGameId, 0);
+            });
+        });
     }
 
     @Nullable

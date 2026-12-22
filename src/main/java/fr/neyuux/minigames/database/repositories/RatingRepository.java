@@ -59,11 +59,16 @@ public class RatingRepository {
                 + "wins = VALUES(wins), "
                 + "podiums = VALUES(podiums)";
 
+        List<RatingRow> sortedRows = new ArrayList<>(rows);
+        sortedRows.sort(Comparator.comparing((RatingRow r) -> r.getPlayerUuid().toString())
+                .thenComparing(RatingRow::getGameId));
+
         try (Connection conn = db.getConnection()) {
             boolean previousAutoCommit = conn.getAutoCommit();
             conn.setAutoCommit(false);
+            boolean committed = false;
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
-                for (RatingRow row : rows) {
+                for (RatingRow row : sortedRows) {
                     ps.setString(1, row.getPlayerUuid().toString());
                     ps.setString(2, row.getGameId());
                     ps.setInt(3, row.getRankPoints());
@@ -76,22 +81,34 @@ public class RatingRepository {
                 }
                 ps.executeBatch();
                 conn.commit();
-            } catch (SQLException e) {
-                conn.rollback();
-                throw e;
+                committed = true;
+            } catch (Throwable e) {
+                if (!committed) {
+                    try {
+                        conn.rollback();
+                    } catch (SQLException re) {
+                        e.addSuppressed(re);
+                    }
+                }
+                if (e instanceof SQLException) throw (SQLException) e;
+                if (e instanceof RuntimeException) throw (RuntimeException) e;
+                throw (Error) e;
             } finally {
-                conn.setAutoCommit(previousAutoCommit);
+                try {
+                    conn.setAutoCommit(previousAutoCommit);
+                } catch (SQLException ignored) {
+                }
             }
         }
     }
 
-    public List<LeaderboardRow> findTop(String gameId, int limit, int offset) throws SQLException {
+    public List<LeaderboardRow> findTop(String gameId, int limit, long offset) throws SQLException {
         String sql = "SELECT r.player_uuid, p.last_name, r.rank_points, r.peak_points, r.hidden_mmr, "
                 + "r.games_played, r.wins, r.podiums "
                 + "FROM mg_player_ratings r "
                 + "JOIN mg_players p ON p.uuid = r.player_uuid "
                 + "WHERE r.game_id = ? AND (r.games_played > 0 OR r.rank_points > 0) "
-                + "ORDER BY r.rank_points DESC, r.hidden_mmr DESC "
+                + "ORDER BY r.rank_points DESC, r.hidden_mmr DESC, r.player_uuid ASC "
                 + "LIMIT ? OFFSET ?";
 
         List<LeaderboardRow> result = new ArrayList<>();
@@ -99,9 +116,9 @@ public class RatingRepository {
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, gameId);
             ps.setInt(2, limit);
-            ps.setInt(3, offset);
+            ps.setLong(3, offset);
             try (ResultSet rs = ps.executeQuery()) {
-                int pos = offset + 1;
+                int pos = (int) Math.min(Integer.MAX_VALUE, offset + 1L);
                 while (rs.next()) {
                     result.add(new LeaderboardRow(
                             pos++,
@@ -128,7 +145,7 @@ public class RatingRepository {
         String sql = "SELECT player_uuid, rank_points, hidden_mmr "
                 + "FROM mg_player_ratings "
                 + "WHERE game_id = ? AND rank_points >= ? "
-                + "ORDER BY rank_points DESC, hidden_mmr DESC";
+                + "ORDER BY rank_points DESC, hidden_mmr DESC, player_uuid ASC";
 
         List<HighRankCandidate> list = new ArrayList<>();
         try (Connection conn = db.getConnection();

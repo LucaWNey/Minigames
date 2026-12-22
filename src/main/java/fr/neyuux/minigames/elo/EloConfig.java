@@ -73,9 +73,9 @@ public class EloConfig {
         this.mmrDiffFactor = 0.0016;
         this.mmrDiffClamp = 700.0;
         this.minWinLp = 1;
-        this.maxWinLp = 100;
+        this.maxWinLp = 120;
         this.minLossLp = 1;
-        this.maxLossLp = 60;
+        this.maxLossLp = 75;
 
         this.defaultReferencePlayers = 6;
         this.playerCountFactor = 0.4;
@@ -85,12 +85,12 @@ public class EloConfig {
     public EloConfig(FileConfiguration config) {
         this.startRankPoints = config.getInt("elo.start-rank-points", 0);
         this.startHiddenMmr = config.getDouble("elo.start-hidden-mmr", 1100.0);
-        this.lpPerDivision = config.getInt("elo.lp-per-division", 100);
-        this.divisionsPerTier = config.getInt("elo.divisions-per-tier", 4);
+        this.lpPerDivision = Math.max(1, config.getInt("elo.lp-per-division", 100));
+        this.divisionsPerTier = Math.max(1, config.getInt("elo.divisions-per-tier", 4));
         this.prodigyThreshold = config.getInt("elo.prodigy-threshold", 2800);
         this.highRankMinProdigyPts = config.getInt("elo.high-rank-min-prodigy-pts", 100);
-        this.theOneSlots = config.getInt("elo.the-one-slots", 1);
-        this.paragonMaxSlots = config.getInt("elo.paragon-max-slots", 5);
+        this.theOneSlots = Math.max(1, config.getInt("elo.the-one-slots", 1));
+        this.paragonMaxSlots = Math.max(0, config.getInt("elo.paragon-max-slots", 5));
 
         this.eloScale = config.getDouble("elo.elo-scale", 400.0);
         this.placementGames = config.getInt("elo.placement-games", 10);
@@ -107,11 +107,11 @@ public class EloConfig {
         this.mmrDiffFactor = config.getDouble("elo.mmr-diff-factor", 0.0016);
         this.mmrDiffClamp = config.getDouble("elo.mmr-diff-clamp", 700.0);
         this.minWinLp = config.getInt("elo.min-win-lp", 1);
-        this.maxWinLp = config.getInt("elo.max-win-lp", 100);
+        this.maxWinLp = config.getInt("elo.max-win-lp", 120);
         this.minLossLp = config.getInt("elo.min-loss-lp", 1);
-        this.maxLossLp = config.getInt("elo.max-loss-lp", 60);
+        this.maxLossLp = config.getInt("elo.max-loss-lp", 75);
 
-        this.defaultReferencePlayers = config.getInt("elo.default-reference-players", 5);
+        this.defaultReferencePlayers = config.getInt("elo.default-reference-players", 6);
         this.playerCountFactor = config.getDouble("elo.player-count-factor", 0.4);
         this.playerCountMaxDelta = config.getDouble("elo.player-count-max-delta", 0.20);
 

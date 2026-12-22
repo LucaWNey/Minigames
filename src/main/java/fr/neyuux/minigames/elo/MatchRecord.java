@@ -44,11 +44,16 @@ public class MatchRecord {
     }
 
     public int getTotalPlayers() {
-        int count = 0;
+        Set<UUID> unique = new HashSet<>();
         for (List<UUID> group : ranking) {
-            count += group.size();
+            if (group == null) continue;
+            for (UUID uuid : group) {
+                if (uuid != null) {
+                    unique.add(uuid);
+                }
+            }
         }
-        return count;
+        return unique.size();
     }
 
     @Nullable

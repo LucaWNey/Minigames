@@ -20,8 +20,9 @@ public class DatabaseManager {
     private final Logger logger;
 
     @Getter
-    private HikariDataSource dataSource;
-    private ExecutorService dbExecutor;
+    private volatile HikariDataSource dataSource;
+    private volatile ExecutorService readExecutor;
+    private volatile ExecutorService writeExecutor;
 
     public DatabaseManager(DatabaseConfig config, Logger logger) {
         this.config = config;
@@ -48,56 +49,131 @@ public class DatabaseManager {
         hikari.addDataSourceProperty("prepStmtCacheSqlLimit", "2048");
         hikari.addDataSourceProperty("useServerPrepStmts", "true");
 
-        this.dataSource = new HikariDataSource(hikari);
+        try {
+            this.dataSource = new HikariDataSource(hikari);
+        } catch (RuntimeException e) {
+            this.dataSource = null;
+            throw new SQLException("Impossible d'initialiser le pool MySQL : " + e.getMessage(), e);
+        }
 
         AtomicInteger threadCounter = new AtomicInteger(1);
-        this.dbExecutor = Executors.newFixedThreadPool(
+        this.readExecutor = Executors.newFixedThreadPool(
                 Math.max(2, Math.min(4, config.getMaximumPoolSize())),
                 runnable -> {
-                    Thread t = new Thread(runnable, "Minigames-DB-" + threadCounter.getAndIncrement());
+                    Thread t = new Thread(runnable, "Minigames-DB-Read-" + threadCounter.getAndIncrement());
                     t.setDaemon(true);
                     return t;
                 }
         );
+        this.writeExecutor = Executors.newSingleThreadExecutor(runnable -> {
+            Thread t = new Thread(runnable, "Minigames-DB-Write");
+            t.setDaemon(true);
+            return t;
+        });
 
-        initializeSchema();
+        try {
+            initializeSchema();
+        } catch (SQLException | RuntimeException e) {
+            close();
+            if (e instanceof SQLException) {
+                throw (SQLException) e;
+            }
+            throw new SQLException("Échec de l'initialisation du schéma MySQL : " + e.getMessage(), e);
+        }
         logger.info("[Database] Connexion MySQL établie et schéma vérifié (" + config.getHost() + ":" + config.getPort() + "/" + config.getDatabase() + ").");
     }
 
     public boolean isConnected() {
-        return dataSource != null && !dataSource.isClosed();
+        HikariDataSource ds = this.dataSource;
+        return ds != null && !ds.isClosed();
     }
 
     public Connection getConnection() throws SQLException {
-        if (!isConnected()) {
+        HikariDataSource ds = this.dataSource;
+        if (ds == null || ds.isClosed()) {
             throw new SQLException("Le pool de connexions MySQL n'est pas initialisé ou est fermé.");
         }
-        return dataSource.getConnection();
+        return ds.getConnection();
     }
 
     public <T> CompletableFuture<T> supplyAsync(Supplier<T> task) {
-        return CompletableFuture.supplyAsync(task, dbExecutor);
+        ExecutorService exec = this.readExecutor;
+        if (exec == null || exec.isShutdown()) {
+            return failedFuture(new IllegalStateException("Exécuteur SQL de lecture indisponible."));
+        }
+        try {
+            return CompletableFuture.supplyAsync(task, exec);
+        } catch (RejectedExecutionException e) {
+            return failedFuture(e);
+        }
     }
 
     public CompletableFuture<Void> runAsync(Runnable task) {
-        return CompletableFuture.runAsync(task, dbExecutor);
+        ExecutorService exec = this.readExecutor;
+        if (exec == null || exec.isShutdown()) {
+            return failedFuture(new IllegalStateException("Exécuteur SQL de lecture indisponible."));
+        }
+        try {
+            return CompletableFuture.runAsync(task, exec);
+        } catch (RejectedExecutionException e) {
+            return failedFuture(e);
+        }
+    }
+
+    public CompletableFuture<Void> runWriteAsync(Runnable task) {
+        ExecutorService exec = this.writeExecutor;
+        if (exec == null || exec.isShutdown()) {
+            return failedFuture(new IllegalStateException("Exécuteur SQL d'écriture indisponible."));
+        }
+        try {
+            return CompletableFuture.runAsync(task, exec);
+        } catch (RejectedExecutionException e) {
+            return failedFuture(e);
+        }
+    }
+
+    public <T> CompletableFuture<T> supplyWriteAsync(Supplier<T> task) {
+        ExecutorService exec = this.writeExecutor;
+        if (exec == null || exec.isShutdown()) {
+            return failedFuture(new IllegalStateException("Exécuteur SQL d'écriture indisponible."));
+        }
+        try {
+            return CompletableFuture.supplyAsync(task, exec);
+        } catch (RejectedExecutionException e) {
+            return failedFuture(e);
+        }
+    }
+
+    private static <T> CompletableFuture<T> failedFuture(Throwable error) {
+        CompletableFuture<T> future = new CompletableFuture<>();
+        future.completeExceptionally(error);
+        return future;
     }
 
     public void close() {
-        if (dbExecutor != null) {
-            dbExecutor.shutdown();
-            try {
-                if (!dbExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
-                    dbExecutor.shutdownNow();
-                }
-            } catch (InterruptedException e) {
-                dbExecutor.shutdownNow();
-                Thread.currentThread().interrupt();
-            }
-        }
-        if (dataSource != null && !dataSource.isClosed()) {
-            dataSource.close();
+        shutdownExecutor(this.writeExecutor);
+        this.writeExecutor = null;
+        shutdownExecutor(this.readExecutor);
+        this.readExecutor = null;
+
+        HikariDataSource ds = this.dataSource;
+        this.dataSource = null;
+        if (ds != null && !ds.isClosed()) {
+            ds.close();
             logger.info("[Database] Pool de connexions MySQL fermé proprement.");
+        }
+    }
+
+    private void shutdownExecutor(ExecutorService executor) {
+        if (executor == null) return;
+        executor.shutdown();
+        try {
+            if (!executor.awaitTermination(5, TimeUnit.SECONDS)) {
+                executor.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
         }
     }
 
