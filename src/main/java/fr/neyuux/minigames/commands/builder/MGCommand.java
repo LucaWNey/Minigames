@@ -17,6 +17,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.lang.reflect.Field;
+import java.util.logging.Level;
+import org.bukkit.command.SimpleCommandMap;
+import java.util.Map;
 
 public abstract class MGCommand implements TabExecutor {
 
@@ -66,14 +70,14 @@ public abstract class MGCommand implements TabExecutor {
     public void unregisterCommand(@NonNull CommandMap commandMap) {
         if (this.registeredProvider == null) return;
         try {
-            java.lang.reflect.Field field = org.bukkit.command.SimpleCommandMap.class.getDeclaredField("knownCommands");
+            Field field = SimpleCommandMap.class.getDeclaredField("knownCommands");
             field.setAccessible(true);
-            java.util.Map<String, Command> knownCommands = (java.util.Map<String, Command>) field.get(commandMap);
+            Map<String, Command> knownCommands = (Map<String, Command>) field.get(commandMap);
             if (knownCommands != null) {
                 knownCommands.entrySet().removeIf(entry -> entry.getValue() == this.registeredProvider);
             }
         } catch (ReflectiveOperationException e) {
-            plugin.getLogger().log(java.util.logging.Level.WARNING, "[Commands] Impossible de désenregistrer /" + getName(), e);
+            plugin.getLogger().log(Level.WARNING, "[Commands] Impossible de désenregistrer /" + getName(), e);
         }
         this.registeredProvider.unregister(commandMap);
         this.registeredProvider = null;

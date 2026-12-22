@@ -9,6 +9,8 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.HashMap;
+import java.util.Map;
 
 public class MatchRepository {
 
@@ -227,7 +229,7 @@ public class MatchRepository {
                     + "WHERE mp.match_id IN (" + placeholders + ") AND mp.placement <= 3 "
                     + "ORDER BY mp.placement ASC, p.last_name ASC";
 
-            java.util.Map<Long, List<PodiumEntry>> podiumByMatch = new java.util.HashMap<>();
+            Map<Long, List<PodiumEntry>> podiumByMatch = new HashMap<>();
             try (PreparedStatement ps = conn.prepareStatement(podiumSql)) {
                 for (int i = 0; i < matchIds.size(); i++) {
                     ps.setLong(i + 1, matchIds.get(i));

@@ -22,6 +22,9 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import fr.neyuux.minigames.Plugin;
+import java.lang.reflect.Modifier;
+import java.util.logging.Level;
 
 /**
  * Masque l'item tenu en main (slot 0) de joueurs ciblés aux autres clients non-spectateurs via le pipeline Netty.
@@ -57,8 +60,8 @@ public final class HeldItemHider {
                 f.setAccessible(true);
             }
         } catch (NoSuchFieldException e) {
-            fr.neyuux.minigames.Plugin.getInstance().getLogger()
-                    .log(java.util.logging.Level.SEVERE, "[HeldItemHider] Impossible d'initialiser la réflexion NMS", e);
+            Plugin.getInstance().getLogger()
+                    .log(Level.SEVERE, "[HeldItemHider] Impossible d'initialiser la réflexion NMS", e);
         }
         EQUIP_ENTITY_ID = equipEntityId;
         EQUIP_SLOT = equipSlot;
@@ -264,7 +267,7 @@ public final class HeldItemHider {
             throws IllegalAccessException {
         PacketPlayOutNamedEntitySpawn copy = new PacketPlayOutNamedEntitySpawn();
         for (Field field : SPAWN_FIELDS) {
-            if (java.lang.reflect.Modifier.isStatic(field.getModifiers())) continue;
+            if (Modifier.isStatic(field.getModifiers())) continue;
             if (field == SPAWN_ITEM) {
                 field.setInt(copy, 0);
             } else {

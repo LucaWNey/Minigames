@@ -17,6 +17,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import javax.annotation.Nullable;
 
 public class EloManager {
 
@@ -414,7 +415,7 @@ public class EloManager {
     }
 
     public CompletableFuture<List<MatchRepository.DetailedMatchHistoryRow>> fetchMatchHistoryAsync(
-            UUID playerUuid, @javax.annotation.Nullable String gameId, int limit, int offset
+            UUID playerUuid, @Nullable String gameId, int limit, int offset
     ) {
         if (!db.isConnected()) {
             return CompletableFuture.completedFuture(Collections.emptyList());

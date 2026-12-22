@@ -2,6 +2,8 @@ package fr.neyuux.minigames.teams;
 
 import lombok.Getter;
 import org.bukkit.DyeColor;
+import java.util.Collection;
+import java.util.Collections;
 
 @Getter
 public enum GameTeamColor {
@@ -38,10 +40,10 @@ public enum GameTeamColor {
 
 
     public static GameTeamColor getNext() {
-        return getNext(java.util.Collections.emptySet());
+        return getNext(Collections.emptySet());
     }
 
-    public static GameTeamColor getNext(java.util.Collection<GameTeamColor> usedColors) {
+    public static GameTeamColor getNext(Collection<GameTeamColor> usedColors) {
         GameTeamColor[] values = GameTeamColor.values();
         for (int i = 0; i < values.length; i++) {
             int idx = (CURRENT_INDEX + i) % values.length;

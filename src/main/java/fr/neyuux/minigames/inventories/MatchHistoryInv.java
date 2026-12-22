@@ -24,12 +24,14 @@ import org.bukkit.entity.Player;
 import javax.annotation.Nullable;
 import java.text.SimpleDateFormat;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import org.bukkit.inventory.ItemStack;
 
 public class MatchHistoryInv implements InventoryProvider {
 
     public static final int PAGE_SIZE = 28; // Lignes 1..4, colonnes 1..7
     private static final long CLICK_COOLDOWN_MS = 250L;
-    private static final Map<UUID, Long> LAST_CLICK_MS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<UUID, Long> LAST_CLICK_MS = new ConcurrentHashMap<>();
 
     private final UUID targetUuid;
     private final String targetName;
@@ -220,7 +222,7 @@ public class MatchHistoryInv implements InventoryProvider {
     public void update(Player player, InventoryContents contents) {
     }
 
-    private org.bukkit.inventory.ItemStack buildMatchItem(MatchRepository.DetailedMatchHistoryRow match) {
+    private ItemStack buildMatchItem(MatchRepository.DetailedMatchHistoryRow match) {
         Games game = parseGame(match.getGameId());
         Material icon = (game != null && game.getIcon() != null) ? game.getIcon() : Material.PAPER;
         int amount = Math.max(1, Math.min(64, match.getPlacement()));

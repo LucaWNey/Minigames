@@ -4,6 +4,8 @@ import fr.neyuux.minigames.games.diamants.Diamants;
 import lombok.Getter;
 import org.bukkit.DyeColor;
 import org.bukkit.Material;
+import org.bukkit.Location;
+import org.bukkit.World;
 
 @Getter
 public enum Games {
@@ -28,7 +30,7 @@ public enum Games {
         this.spawnZ = spawnZ;
     }
 
-    public org.bukkit.Location getSpawnLocation(org.bukkit.World world) {
-        return new org.bukkit.Location(world, this.spawnX, this.spawnY, this.spawnZ);
+    public Location getSpawnLocation(World world) {
+        return new Location(world, this.spawnX, this.spawnY, this.spawnZ);
     }
 }

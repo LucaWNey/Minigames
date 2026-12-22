@@ -10,6 +10,9 @@ import javax.annotation.Nullable;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Collections;
+import java.util.Iterator;
 
 /**
  * Enderman purement piloté par paquets NMS (jamais ajouté au WorldServer),
@@ -61,8 +64,8 @@ public class PacketEnderman {
         sendToViewers(metadataPacket);
     }
 
-    private static final Set<PacketEnderman> ACTIVE_INSTANCES = java.util.Collections.newSetFromMap(
-            new java.util.concurrent.ConcurrentHashMap<>()
+    private static final Set<PacketEnderman> ACTIVE_INSTANCES = Collections.newSetFromMap(
+            new ConcurrentHashMap<>()
     );
 
     public static void onPlayerQuit(UUID uuid) {
@@ -109,7 +112,7 @@ public class PacketEnderman {
     }
 
     private void sendToViewers(Packet<?>... packets) {
-        java.util.Iterator<UUID> it = this.viewers.iterator();
+        Iterator<UUID> it = this.viewers.iterator();
         while (it.hasNext()) {
             UUID uuid = it.next();
             Player viewer = Bukkit.getPlayer(uuid);

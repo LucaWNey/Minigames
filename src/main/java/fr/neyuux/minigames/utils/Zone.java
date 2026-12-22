@@ -3,6 +3,8 @@ package fr.neyuux.minigames.utils;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import java.util.function.Consumer;
+import java.util.Objects;
 
 public class Zone {
 
@@ -31,7 +33,7 @@ public class Zone {
     }
 
     private Zone(Location center, double radius) {
-        java.util.Objects.requireNonNull(center, "center");
+        Objects.requireNonNull(center, "center");
         this.world = center.getWorld();
         this.isRadius = true;
         this.center = center.clone();
@@ -62,7 +64,7 @@ public class Zone {
                 && loc.getZ() >= minZ && loc.getZ() <= maxZ;
     }
 
-    public void forEachBlock(java.util.function.Consumer<Block> action) {
+    public void forEachBlock(Consumer<Block> action) {
         if (this.world == null) return;
 
         int xMin, yMin, zMin, xMax, yMax, zMax;

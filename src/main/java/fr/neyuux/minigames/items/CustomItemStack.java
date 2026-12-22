@@ -18,6 +18,8 @@ import org.bukkit.inventory.meta.SkullMeta;
 import java.lang.reflect.Field;
 import java.util.*;
 import java.util.function.BiConsumer;
+import java.util.logging.Level;
+import org.bukkit.Bukkit;
 
 public class CustomItemStack {
 
@@ -203,7 +205,7 @@ public class CustomItemStack {
             item.setItemMeta(skullMeta);
             return this;
         } catch (Exception e) {
-            org.bukkit.Bukkit.getLogger().log(java.util.logging.Level.SEVERE, "[CustomItemStack] Impossible d'appliquer la texture de tête", e);
+            Bukkit.getLogger().log(Level.SEVERE, "[CustomItemStack] Impossible d'appliquer la texture de tête", e);
         }
         return this;
     }

@@ -26,6 +26,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.util.*;
 import java.util.stream.Collectors;
+import javax.annotation.Nullable;
 
 @Getter
 public class DiamantsGame {
@@ -500,7 +501,7 @@ public class DiamantsGame {
         return this.playersByUuid.get(uuid);
     }
 
-    public boolean hasParticipant(@javax.annotation.Nullable GamePlayer gp) {
+    public boolean hasParticipant(@Nullable GamePlayer gp) {
         return gp != null && this.playersByUuid.containsKey(gp.getPlayerUuid());
     }
 

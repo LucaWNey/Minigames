@@ -15,6 +15,7 @@ import org.bukkit.entity.Player;
 import javax.annotation.Nullable;
 import java.lang.reflect.Field;
 import java.util.Collection;
+import java.util.logging.Level;
 
 public final class NMSUtils {
 
@@ -26,7 +27,7 @@ public final class NMSUtils {
             footerField = PacketPlayOutPlayerListHeaderFooter.class.getDeclaredField("b");
             footerField.setAccessible(true);
         } catch (NoSuchFieldException e) {
-            Bukkit.getLogger().log(java.util.logging.Level.SEVERE, "[NMSUtils] Champ footer introuvable", e);
+            Bukkit.getLogger().log(Level.SEVERE, "[NMSUtils] Champ footer introuvable", e);
         }
         TAB_FOOTER_FIELD = footerField;
     }
@@ -214,7 +215,7 @@ public final class NMSUtils {
 
     public static void broadcastPacket(Packet<?> packet) {
         if (packet == null) return;
-        for (Player player : org.bukkit.Bukkit.getOnlinePlayers()) {
+        for (Player player : Bukkit.getOnlinePlayers()) {
             sendPacket(player, packet);
         }
     }
@@ -262,7 +263,7 @@ public final class NMSUtils {
             try {
                 TAB_FOOTER_FIELD.set(packet, new ChatComponentText(footer != null ? footer : ""));
             } catch (IllegalAccessException e) {
-                Bukkit.getLogger().log(java.util.logging.Level.SEVERE, "[NMSUtils] Impossible de définir le footer du tablist", e);
+                Bukkit.getLogger().log(Level.SEVERE, "[NMSUtils] Impossible de définir le footer du tablist", e);
             }
         }
         sendPacket(player, packet);

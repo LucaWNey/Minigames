@@ -8,6 +8,8 @@ import org.bukkit.Bukkit;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 @Getter
 public class TeamManager {
@@ -35,7 +37,7 @@ public class TeamManager {
     }
 
     public GameTeam createTeam() {
-        java.util.Set<GameTeamColor> used = new java.util.HashSet<>();
+        Set<GameTeamColor> used = new HashSet<>();
         for (GameTeam existing : this.teams) {
             if (existing.getTeamColor() != null) {
                 used.add(existing.getTeamColor());

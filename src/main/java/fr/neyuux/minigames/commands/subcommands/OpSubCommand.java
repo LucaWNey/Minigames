@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import fr.neyuux.minigames.enums.GameState;
 
 public class OpSubCommand extends MGSubCommand {
 
@@ -59,10 +60,10 @@ public class OpSubCommand extends MGSubCommand {
 
         GamePlayer gameTarget = optTarget.get();
         OpComparatorItem comparator = new OpComparatorItem();
-        fr.neyuux.minigames.enums.GameState state = plugin.getGameManager().getCurrentState();
+        GameState state = plugin.getGameManager().getCurrentState();
         boolean canTouchInventory = !gameTarget.isSpectator()
-                && (state == fr.neyuux.minigames.enums.GameState.WAITING
-                || state == fr.neyuux.minigames.enums.GameState.STARTING);
+                && (state == GameState.WAITING
+                || state == GameState.STARTING);
 
         if (action.equals("add")) {
             gameTarget.setOp(true);

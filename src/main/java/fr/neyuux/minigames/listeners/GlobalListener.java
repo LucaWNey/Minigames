@@ -29,6 +29,7 @@ import org.bukkit.projectiles.ProjectileSource;
 
 import javax.annotation.Nullable;
 import java.util.Optional;
+import fr.neyuux.minigames.utils.PacketEnderman;
 
 public class GlobalListener extends GameListener {
 
@@ -93,7 +94,7 @@ public class GlobalListener extends GameListener {
         Player player = ev.getPlayer();
         HeldItemHider.show(player);
         HeldItemHider.uninject(player);
-        fr.neyuux.minigames.utils.PacketEnderman.onPlayerQuit(player.getUniqueId());
+        PacketEnderman.onPlayerQuit(player.getUniqueId());
         plugin.getScoreboardManager().deleteBoard(player);
         plugin.getActionBarManager().clearPlayer(player);
         plugin.getChatManager().removePlayer(player);

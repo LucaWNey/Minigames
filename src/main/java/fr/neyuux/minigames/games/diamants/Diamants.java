@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import fr.neyuux.minigames.games.diamants.traps.DTrapManager;
 
 @Getter
 public class Diamants extends GameClass implements Teams {
@@ -27,8 +28,8 @@ public class Diamants extends GameClass implements Teams {
     public static final DiamantsConfiguration CONFIG = new DiamantsConfiguration();
 
     private DiamantsGame currentGame;
-    private final fr.neyuux.minigames.games.diamants.traps.DTrapManager debugTrapManager =
-            new fr.neyuux.minigames.games.diamants.traps.DTrapManager();
+    private final DTrapManager debugTrapManager =
+            new DTrapManager();
 
     @Override
     public Games getGameEnum() {

@@ -23,6 +23,8 @@ import org.bukkit.potion.PotionEffectType;
 import javax.annotation.Nullable;
 import java.util.*;
 import java.util.stream.Collectors;
+import fr.neyuux.minigames.utils.HeldItemHider;
+import java.util.logging.Level;
 
 @Getter
 public class GameManager {
@@ -59,7 +61,7 @@ public class GameManager {
         this.activeListeners.forEach(GameListener::unregister);
         this.activeListeners.clear();
         plugin.getActionBarManager().clearAll();
-        fr.neyuux.minigames.utils.HeldItemHider.clear();
+        HeldItemHider.clear();
         plugin.getChatManager().clearTeamChats();
 
         this.teamManager.clearTeams();
@@ -118,7 +120,7 @@ public class GameManager {
             plugin.getEloDisplayManager().refreshAll();
 
         } catch (Exception e) {
-            plugin.getLogger().log(java.util.logging.Level.SEVERE, "[GameManager] Erreur au lancement de " + game.name(), e);
+            plugin.getLogger().log(Level.SEVERE, "[GameManager] Erreur au lancement de " + game.name(), e);
             this.activeListeners.forEach(GameListener::unregister);
             this.activeListeners.clear();
             this.playersByUuid.clear();
@@ -198,7 +200,7 @@ public class GameManager {
         if (this.gameClass == null) return;
         this.cancelStart();
         plugin.getActionBarManager().clearAll();
-        fr.neyuux.minigames.utils.HeldItemHider.clear();
+        HeldItemHider.clear();
         plugin.getChatManager().clearTeamChats();
         this.gameClass.stop();
         this.teamManager.clearTeams();

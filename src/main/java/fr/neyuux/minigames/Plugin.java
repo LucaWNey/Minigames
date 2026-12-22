@@ -25,6 +25,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.sql.SQLException;
 import java.util.logging.Level;
+import fr.neyuux.minigames.commands.builder.MGCommand;
+import java.util.ArrayList;
+import java.util.List;
 
 @Getter
 public class Plugin extends JavaPlugin {
@@ -43,7 +46,7 @@ public class Plugin extends JavaPlugin {
     private EloManager eloManager;
     private EloDisplayManager eloDisplayManager;
     private World world;
-    private final java.util.List<fr.neyuux.minigames.commands.builder.MGCommand> registeredCommands = new java.util.ArrayList<>();
+    private final List<MGCommand> registeredCommands = new ArrayList<>();
 
 
     @Override
@@ -115,11 +118,11 @@ public class Plugin extends JavaPlugin {
             this.eloDisplayManager.hideAll();
         }
         CommandMap commandMap = this.getCommandMap();
-        for (fr.neyuux.minigames.commands.builder.MGCommand cmd : this.registeredCommands) {
+        for (MGCommand cmd : this.registeredCommands) {
             cmd.unregisterCommand(commandMap);
         }
         this.registeredCommands.clear();
-        fr.neyuux.minigames.items.CustomItemListener.clearHandlers();
+        CustomItemListener.clearHandlers();
 
         if (this.databaseManager != null) {
             this.databaseManager.close();

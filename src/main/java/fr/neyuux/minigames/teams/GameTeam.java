@@ -34,7 +34,7 @@ public abstract class GameTeam {
     }
 
 
-    private org.bukkit.scoreboard.Team getBukkitTeam() {
+    private Team getBukkitTeam() {
         Scoreboard sb = Bukkit.getScoreboardManager().getMainScoreboard();
         String id = "mg_" + teamColor.name();
         if (id.length() > 16) id = id.substring(0, 16);

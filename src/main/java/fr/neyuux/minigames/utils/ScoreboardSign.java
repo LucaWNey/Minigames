@@ -7,6 +7,9 @@ import org.bukkit.entity.Player;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Level;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 
 /**
  * @author zyuiop (updated by Neyuux_)
@@ -261,7 +264,7 @@ public class ScoreboardSign {
             String part1 = safe.substring(0, split1);
             String rest = safe.substring(split1);
 
-            String color1 = org.bukkit.ChatColor.getLastColors(part1);
+            String color1 = ChatColor.getLastColors(part1);
             if (color1.isEmpty()) color1 = "§r";
 
             if (color1.length() + rest.length() <= 16) {
@@ -283,7 +286,7 @@ public class ScoreboardSign {
             if (maxMid > 0 && rest.charAt(maxMid - 1) == '§') maxMid--;
             String part2 = rest.substring(0, maxMid);
             String rest2 = rest.substring(maxMid);
-            String color2 = org.bukkit.ChatColor.getLastColors(part1 + part2);
+            String color2 = ChatColor.getLastColors(part1 + part2);
             if (color2.isEmpty()) color2 = "§r";
 
             setPrefix(part1);
@@ -348,7 +351,7 @@ public class ScoreboardSign {
             try {
                 ((List<String>) TEAM_PLAYERS.get(packet)).add(playerName);
             } catch (IllegalAccessException e) {
-                org.bukkit.Bukkit.getLogger().log(java.util.logging.Level.SEVERE, "[ScoreboardSign] Impossible d'ajouter le joueur à la team", e);
+                Bukkit.getLogger().log(Level.SEVERE, "[ScoreboardSign] Impossible d'ajouter le joueur à la team", e);
             }
             return packet;
         }
@@ -368,7 +371,7 @@ public class ScoreboardSign {
         try {
             field.set(edit, value);
         } catch (IllegalAccessException e) {
-            org.bukkit.Bukkit.getLogger().log(java.util.logging.Level.SEVERE, "[ScoreboardSign] Impossible de modifier un champ NMS", e);
+            Bukkit.getLogger().log(Level.SEVERE, "[ScoreboardSign] Impossible de modifier un champ NMS", e);
         }
     }
 }

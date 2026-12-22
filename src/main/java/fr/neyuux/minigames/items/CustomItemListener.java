@@ -12,6 +12,7 @@ import org.bukkit.inventory.ItemStack;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
+import org.bukkit.event.block.Action;
 
 public class CustomItemListener extends GameListener {
 
@@ -34,7 +35,7 @@ public class CustomItemListener extends GameListener {
 
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
-        if (event.getAction() == org.bukkit.event.block.Action.PHYSICAL) return;
+        if (event.getAction() == Action.PHYSICAL) return;
         ItemStack item = event.getItem();
         if (item == null) return;
 
