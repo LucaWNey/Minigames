@@ -187,4 +187,36 @@ class EloCalculatorTest {
         assertTrue(sim.getLpDelta() > 0);
         assertEquals(1100.0 + sim.getMmrDelta(), sim.getMmrAfter(), 1e-6);
     }
+
+    @Test
+    void deduplicatesAndIgnoresNullUuidsWithoutShiftingPlacements() {
+        UUID a = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        UUID c = UUID.randomUUID();
+        Map<UUID, EloRating> ratings = new HashMap<>();
+        ratings.put(a, EloRating.createDefault(a, "DIAMANTS", config));
+        ratings.put(b, EloRating.createDefault(b, "DIAMANTS", config));
+        ratings.put(c, EloRating.createDefault(c, "DIAMANTS", config));
+
+        List<List<UUID>> ranking = Arrays.asList(
+                Arrays.asList(a, null, a),
+                Collections.singletonList(b),
+                Collections.singletonList(c)
+        );
+
+        Map<UUID, EloCalculator.CalculationResult> results =
+                calculator.calculate("DIAMANTS", ranking, ratings, Collections.emptyMap(), false);
+
+        assertEquals(3, results.size());
+        assertEquals(1, results.get(a).getPlacement());
+        assertEquals(2, results.get(b).getPlacement());
+        assertEquals(3, results.get(c).getPlacement());
+    }
+
+    @Test
+    void defaultConfigMatchesApprovedValues() {
+        assertEquals(120, config.getMaxWinLp());
+        assertEquals(75, config.getMaxLossLp());
+        assertEquals(6, config.getDefaultReferencePlayers());
+    }
 }

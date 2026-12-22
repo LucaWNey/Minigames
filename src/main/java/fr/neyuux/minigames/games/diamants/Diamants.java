@@ -195,24 +195,13 @@ public class Diamants extends GameClass implements Teams {
             } else {
                 lines.add("§fDangers (§c" + exp.getDangersThisExpedition().size() + "§f) :");
                 for (DangerCard danger : exp.getDangersThisExpedition()) {
-                    lines.add(" §8• §c" + formatDangerName(danger.getCardType()));
+                    lines.add(" §8• §c" + danger.getCardType().getDisplayName());
                 }
             }
         }
 
         lines.add("");
         return lines;
-    }
-
-    private String formatDangerName(DangerCard.DangerCardType type) {
-        switch (type) {
-            case ARAIGNEE: return "Araignée";
-            case DERZERK: return "Derzerk";
-            case POULET: return "Poulet";
-            case TNT_RUN: return "TNT Run";
-            case BACKROOM: return "Backroom";
-            default: return type.name();
-        }
     }
 
     @Override

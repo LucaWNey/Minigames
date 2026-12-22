@@ -116,4 +116,36 @@ class MatchHistoryLoreTest {
         List<String> metaListLines = MatchHistoryInv.buildMatchMetadataLore("SKYWAR", metaJson, false);
         assertTrue(metaListLines.isEmpty());
     }
+
+    @Test
+    void handlesJsonNullMalformedAndUnexpectedTypesSafely() {
+        String weirdStats = "{"
+                + "\"chest_diamonds\":null,"
+                + "\"treasures_claimed\":\"not_a_number\","
+                + "\"diamonds_lost_in_pocket\":{\"bad\":true},"
+                + "\"total_returns\":3,"
+                + "\"solo_returns\":null"
+                + "}";
+
+        List<String> lines = MatchHistoryInv.buildPlayerStatsLore("DIAMANTS", weirdStats);
+        assertEquals(1, lines.size());
+        assertTrue(lines.get(0).contains("Retours") && lines.get(0).contains("3"));
+        assertFalse(lines.get(0).contains("solo"));
+
+        String weirdMeta = "{"
+                + "\"expeditions_played\":null,"
+                + "\"treasures_claimed\":\"oops\","
+                + "\"fatal_traps_triggered\":[\"ARAIGNEE\", null, {\"x\":1}, \"BACKROOM\"]"
+                + "}";
+        List<String> metaLines = MatchHistoryInv.buildMatchMetadataLore("DIAMANTS", weirdMeta, true);
+        assertEquals(1, metaLines.size());
+        assertTrue(metaLines.get(0).contains("ARAIGNEE") && metaLines.get(0).contains("BACKROOM"));
+
+        assertTrue(MatchHistoryInv.buildPlayerStatsLore("DIAMANTS", "{invalid-json").isEmpty());
+        assertTrue(MatchHistoryInv.buildMatchMetadataLore("DIAMANTS", null, true).isEmpty());
+        assertEquals("1m 05s", MatchHistoryInv.formatDuration(65));
+        assertEquals("0s", MatchHistoryInv.formatDuration(-5));
+        assertEquals("§6§l#1", MatchHistoryInv.formatPlaceTag(1));
+        assertEquals("§e#5", MatchHistoryInv.formatPlaceTag(5));
+    }
 }

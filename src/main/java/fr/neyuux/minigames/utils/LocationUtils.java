@@ -83,4 +83,11 @@ public final class LocationUtils {
         }
         return null;
     }
+
+    public static org.bukkit.util.Vector rotateY(org.bukkit.util.Vector v, double degrees) {
+        double rad = Math.toRadians(degrees);
+        double cos = Math.cos(rad);
+        double sin = Math.sin(rad);
+        return new org.bukkit.util.Vector(v.getX() * cos - v.getZ() * sin, 0, v.getX() * sin + v.getZ() * cos);
+    }
 }

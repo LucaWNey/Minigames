@@ -27,4 +27,8 @@ public enum Games {
         this.spawnY = spawnY;
         this.spawnZ = spawnZ;
     }
+
+    public org.bukkit.Location getSpawnLocation(org.bukkit.World world) {
+        return new org.bukkit.Location(world, this.spawnX, this.spawnY, this.spawnZ);
+    }
 }

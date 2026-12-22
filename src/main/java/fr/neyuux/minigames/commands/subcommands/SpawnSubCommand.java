@@ -24,7 +24,7 @@ public class SpawnSubCommand extends MGSubCommand {
         }
 
         Games current = plugin.getGameManager().getCurrentGame();
-        player.teleport(new Location(plugin.getWorld(), current.getSpawnX(), current.getSpawnY(), current.getSpawnZ()));
+        player.teleport(current.getSpawnLocation(plugin.getWorld()));
         player.sendMessage(Plugin.getPrefix() + "§aTéléporté au spawn.");
     }
 }

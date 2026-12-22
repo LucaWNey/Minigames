@@ -254,10 +254,7 @@ public class DDerzekTrap extends DAbstractFatalTrap {
     }
 
     private Vector rotateY(Vector v, double degrees) {
-        double rad = Math.toRadians(degrees);
-        double cos = Math.cos(rad);
-        double sin = Math.sin(rad);
-        return new Vector(v.getX() * cos - v.getZ() * sin, 0, v.getX() * sin + v.getZ() * cos);
+        return LocationUtils.rotateY(v, degrees);
     }
 
     private Location tryMove(Location origin, Vector unitDir) {

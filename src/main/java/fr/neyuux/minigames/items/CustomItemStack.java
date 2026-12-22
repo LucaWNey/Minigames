@@ -203,7 +203,7 @@ public class CustomItemStack {
             item.setItemMeta(skullMeta);
             return this;
         } catch (Exception e) {
-            e.printStackTrace();
+            org.bukkit.Bukkit.getLogger().log(java.util.logging.Level.SEVERE, "[CustomItemStack] Impossible d'appliquer la texture de tête", e);
         }
         return this;
     }

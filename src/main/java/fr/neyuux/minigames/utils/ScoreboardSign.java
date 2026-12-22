@@ -348,7 +348,7 @@ public class ScoreboardSign {
             try {
                 ((List<String>) TEAM_PLAYERS.get(packet)).add(playerName);
             } catch (IllegalAccessException e) {
-                e.printStackTrace();
+                org.bukkit.Bukkit.getLogger().log(java.util.logging.Level.SEVERE, "[ScoreboardSign] Impossible d'ajouter le joueur à la team", e);
             }
             return packet;
         }
@@ -368,7 +368,7 @@ public class ScoreboardSign {
         try {
             field.set(edit, value);
         } catch (IllegalAccessException e) {
-            e.printStackTrace();
+            org.bukkit.Bukkit.getLogger().log(java.util.logging.Level.SEVERE, "[ScoreboardSign] Impossible de modifier un champ NMS", e);
         }
     }
 }

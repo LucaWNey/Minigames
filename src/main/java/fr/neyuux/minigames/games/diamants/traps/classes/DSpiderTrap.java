@@ -8,7 +8,6 @@ import fr.neyuux.minigames.games.diamants.traps.DAbstractFatalTrap;
 import fr.neyuux.minigames.utils.LocationUtils;
 import fr.neyuux.minigames.utils.MobBuilder;
 import org.bukkit.Location;
-import org.bukkit.Sound;
 import org.bukkit.entity.CaveSpider;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;

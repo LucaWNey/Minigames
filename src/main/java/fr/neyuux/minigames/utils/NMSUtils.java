@@ -26,7 +26,7 @@ public final class NMSUtils {
             footerField = PacketPlayOutPlayerListHeaderFooter.class.getDeclaredField("b");
             footerField.setAccessible(true);
         } catch (NoSuchFieldException e) {
-            e.printStackTrace();
+            Bukkit.getLogger().log(java.util.logging.Level.SEVERE, "[NMSUtils] Champ footer introuvable", e);
         }
         TAB_FOOTER_FIELD = footerField;
     }
@@ -262,7 +262,7 @@ public final class NMSUtils {
             try {
                 TAB_FOOTER_FIELD.set(packet, new ChatComponentText(footer != null ? footer : ""));
             } catch (IllegalAccessException e) {
-                e.printStackTrace();
+                Bukkit.getLogger().log(java.util.logging.Level.SEVERE, "[NMSUtils] Impossible de définir le footer du tablist", e);
             }
         }
         sendPacket(player, packet);
@@ -271,6 +271,10 @@ public final class NMSUtils {
     public static void setNoAI(LivingEntity entity, boolean noAI) {
         if (entity == null) return;
         net.minecraft.server.v1_8_R3.Entity nms = ((CraftEntity) entity).getHandle();
+        if (nms instanceof EntityInsentient) {
+            ((EntityInsentient) nms).k(noAI);
+            return;
+        }
         NBTTagCompound tag = new NBTTagCompound();
         nms.c(tag);
         tag.setInt("NoAI", noAI ? 1 : 0);

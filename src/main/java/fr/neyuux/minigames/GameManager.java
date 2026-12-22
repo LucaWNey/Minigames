@@ -298,12 +298,7 @@ public class GameManager {
                 .filter(gp -> !gp.isSpectator() && gp.isOnline())
                 .map(gp -> gp.getPlayer().getLocation())
                 .findAny()
-                .orElse(new Location(
-                        Plugin.getInstance().getWorld(),
-                        this.currentGame.getSpawnX(),
-                        this.currentGame.getSpawnY(),
-                        this.currentGame.getSpawnZ()
-                )));
+                .orElse(this.currentGame.getSpawnLocation(Plugin.getInstance().getWorld())));
 
         Plugin.getInstance().getChatManager().syncPlayer(player);
 
@@ -351,12 +346,7 @@ public class GameManager {
 
         player.setGameMode(GameMode.ADVENTURE);
         if (teleport) {
-            Location spawn = new Location(
-                    Plugin.getInstance().getWorld(),
-                    this.currentGame.getSpawnX(),
-                    this.currentGame.getSpawnY(),
-                    this.currentGame.getSpawnZ()
-            );
+            Location spawn = this.currentGame.getSpawnLocation(Plugin.getInstance().getWorld());
             player.teleport(spawn);
         }
 
