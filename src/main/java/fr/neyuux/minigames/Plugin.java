@@ -76,17 +76,21 @@ public class Plugin extends JavaPlugin {
         EloConfig eloConfig = new EloConfig(this.getConfig());
         this.eloManager = new EloManager(this, this.databaseManager, eloConfig);
         this.eloManager.init();
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            this.eloManager.preloadOnlinePlayerAsync(online);
-        }
-
-        this.eloDisplayManager.refreshAll();
 
         new GlobalListener().register();
         new CustomItemListener().register();
 
         this.registerCommands(this.getCommandMap());
 
+        // Activation à chaud (ex: via NeyGin_Core) : PlayerJoinEvent ne se déclenche pas pour les joueurs déjà en ligne
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            this.eloManager.preloadOnlinePlayerAsync(online);
+            this.gameManager.processPlayer(online, false);
+            Plugin.updateTab(online);
+            this.scoreboardManager.createBoard(online);
+        }
+
+        this.eloDisplayManager.refreshAll();
         HeldItemHider.injectAll();
 
         super.onEnable();

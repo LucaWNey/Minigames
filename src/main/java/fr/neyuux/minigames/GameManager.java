@@ -293,7 +293,7 @@ public class GameManager {
         Player player = gamePlayer.getPlayer();
         if (player == null) return;
 
-        this.processPlayer(player, gamePlayer.isOp());
+        this.processPlayer(player, gamePlayer.isOp(), true);
 
         if (this.gameClass != null) {
             this.gameClass.processPlayer(gamePlayer);
@@ -301,10 +301,14 @@ public class GameManager {
     }
 
     public void processPlayer(Player player) {
-        this.processPlayer(player, player.isOp());
+        this.processPlayer(player, player.isOp(), true);
     }
 
-    private void processPlayer(Player player, boolean isOp) {
+    public void processPlayer(Player player, boolean teleport) {
+        this.processPlayer(player, player.isOp(), teleport);
+    }
+
+    private void processPlayer(Player player, boolean isOp, boolean teleport) {
         player.getInventory().clear();
         player.getInventory().setArmorContents(new ItemStack[4]);
 
@@ -322,13 +326,15 @@ public class GameManager {
         applyBaseEffects(player);
 
         player.setGameMode(GameMode.ADVENTURE);
-        Location spawn = new Location(
-                Plugin.getInstance().getWorld(),
-                this.currentGame.getSpawnX(),
-                this.currentGame.getSpawnY(),
-                this.currentGame.getSpawnZ()
-        );
-        player.teleport(spawn);
+        if (teleport) {
+            Location spawn = new Location(
+                    Plugin.getInstance().getWorld(),
+                    this.currentGame.getSpawnX(),
+                    this.currentGame.getSpawnY(),
+                    this.currentGame.getSpawnZ()
+            );
+            player.teleport(spawn);
+        }
 
         if (isOp) {
             if (this.currentGame == Games.NONE) {
