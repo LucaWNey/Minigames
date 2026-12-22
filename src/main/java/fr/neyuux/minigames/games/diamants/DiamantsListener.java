@@ -78,7 +78,8 @@ public class DiamantsListener extends GameListener {
             Entity killer = (event instanceof EntityDamageByEntityEvent)
                     ? ((EntityDamageByEntityEvent) event).getDamager()
                     : null;
-            expedition.eliminatePlayer(dPlayer, killer);
+            boolean voidDeath = event.getCause() == EntityDamageEvent.DamageCause.VOID;
+            expedition.eliminatePlayer(dPlayer, killer, voidDeath);
         }
     }
 
@@ -95,6 +96,8 @@ public class DiamantsListener extends GameListener {
         Location deathLoc = player.getLocation().clone();
         Expedition expedition = game.getCurrentExpedition();
         DPlayer dPlayer = game.getDPlayer(player);
+        EntityDamageEvent lastDamage = player.getLastDamageCause();
+        boolean voidDeath = lastDamage != null && lastDamage.getCause() == EntityDamageEvent.DamageCause.VOID;
 
         Bukkit.getScheduler().runTaskLater(Plugin.getInstance(), () -> {
             if (player.isDead()) {
@@ -104,7 +107,7 @@ public class DiamantsListener extends GameListener {
             }
             player.teleport(deathLoc);
             if (expedition != null && dPlayer != null) {
-                expedition.eliminatePlayer(dPlayer, player.getKiller());
+                expedition.eliminatePlayer(dPlayer, player.getKiller(), voidDeath);
             }
         }, 1L);
     }

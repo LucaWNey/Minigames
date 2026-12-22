@@ -333,10 +333,14 @@ public class Expedition {
     }
 
     public void eliminatePlayer(DPlayer dp) {
-        eliminatePlayer(dp, null);
+        eliminatePlayer(dp, null, false);
     }
 
     public void eliminatePlayer(DPlayer dp, @Nullable Entity killer) {
+        eliminatePlayer(dp, killer, false);
+    }
+
+    public void eliminatePlayer(DPlayer dp, @Nullable Entity killer, boolean voidDeath) {
         if (this.phase != ExpeditionPhase.FATAL_TRAP || !this.players.remove(dp)) return;
 
         dp.incrementTrapDeaths();
@@ -349,7 +353,7 @@ public class Expedition {
 
         Player killerPlayer = killer == null ? null : GlobalListener.resolveAttackerPlayer(killer);
         DPlayer pusher = null;
-        if (killer == null) {
+        if (killer == null && voidDeath) {
             for (DPlayer candidate : dp.getRecentDamagers(PVP_PUSH_WINDOW_SECONDS, DPlayer.class)) {
                 if (game.hasParticipant(candidate)) { pusher = candidate; break; }
             }
