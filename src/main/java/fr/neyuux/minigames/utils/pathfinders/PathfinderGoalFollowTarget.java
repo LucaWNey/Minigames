@@ -31,18 +31,24 @@ public class PathfinderGoalFollowTarget extends PathfinderGoal {
         this.a(3); // Priorité sur la marche aléatoire et le regard
     }
 
+    private boolean isValidTarget(Player target) {
+        return target != null
+                && target.isOnline()
+                && !target.isDead()
+                && target.getWorld() != null
+                && target.getWorld().equals(this.mob.getWorld().getWorld());
+    }
+
     @Override
     public boolean a() {
         if (pauseCondition.getAsBoolean()) return false;
         this.currentTarget = targetSupplier.get();
-        return this.currentTarget != null && this.currentTarget.isOnline();
+        return isValidTarget(this.currentTarget);
     }
 
     @Override
     public boolean b() {
-        return !pauseCondition.getAsBoolean()
-                && this.currentTarget != null
-                && this.currentTarget.isOnline();
+        return !pauseCondition.getAsBoolean() && isValidTarget(this.currentTarget);
     }
 
     @Override
@@ -51,7 +57,7 @@ public class PathfinderGoalFollowTarget extends PathfinderGoal {
         this.recalcTicks = 6;
 
         this.currentTarget = targetSupplier.get();
-        if (this.currentTarget == null || !this.currentTarget.isOnline()) return;
+        if (!isValidTarget(this.currentTarget)) return;
 
         EntityPlayer nmsTarget = ((CraftPlayer) this.currentTarget).getHandle();
         this.mob.getControllerLook().a(nmsTarget, 30.0F, 30.0F);

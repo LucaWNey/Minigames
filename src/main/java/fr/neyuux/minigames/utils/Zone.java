@@ -31,9 +31,10 @@ public class Zone {
     }
 
     private Zone(Location center, double radius) {
+        java.util.Objects.requireNonNull(center, "center");
         this.world = center.getWorld();
         this.isRadius = true;
-        this.center = center;
+        this.center = center.clone();
         this.radiusSquared = radius * radius;
         this.minX = this.minY = this.minZ = 0;
         this.maxX = this.maxY = this.maxZ = 0;
@@ -86,7 +87,7 @@ public class Zone {
             for (int y = yMin; y <= yMax; y++) {
                 for (int z = zMin; z <= zMax; z++) {
                     Block block = this.world.getBlockAt(x, y, z);
-                    if (contains(block.getLocation().add(0.5, 0.5, 0.5))) {
+                    if (!this.isRadius || contains(block.getLocation().add(0.5, 0.5, 0.5))) {
                         action.accept(block);
                     }
                 }

@@ -38,10 +38,22 @@ public enum GameTeamColor {
 
 
     public static GameTeamColor getNext() {
+        return getNext(java.util.Collections.emptySet());
+    }
+
+    public static GameTeamColor getNext(java.util.Collection<GameTeamColor> usedColors) {
         GameTeamColor[] values = GameTeamColor.values();
-        GameTeamColor color = values[CURRENT_INDEX];
+        for (int i = 0; i < values.length; i++) {
+            int idx = (CURRENT_INDEX + i) % values.length;
+            GameTeamColor candidate = values[idx];
+            if (usedColors == null || !usedColors.contains(candidate)) {
+                CURRENT_INDEX = (idx + 1) % values.length;
+                return candidate;
+            }
+        }
+        GameTeamColor fallback = values[CURRENT_INDEX];
         CURRENT_INDEX = (CURRENT_INDEX + 1) % values.length;
-        return color;
+        return fallback;
     }
 
     public static void resetNext() {

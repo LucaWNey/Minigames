@@ -35,7 +35,13 @@ public class TeamManager {
     }
 
     public GameTeam createTeam() {
-        return this.createTeam(GameTeamColor.getNext());
+        java.util.Set<GameTeamColor> used = new java.util.HashSet<>();
+        for (GameTeam existing : this.teams) {
+            if (existing.getTeamColor() != null) {
+                used.add(existing.getTeamColor());
+            }
+        }
+        return this.createTeam(GameTeamColor.getNext(used));
     }
 
     public void removeTeam(GameTeam team) {

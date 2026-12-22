@@ -28,8 +28,13 @@ public class CustomItemListener extends GameListener {
         }
     }
 
+    public static void clearHandlers() {
+        HANDLERS.clear();
+    }
+
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
+        if (event.getAction() == org.bukkit.event.block.Action.PHYSICAL) return;
         ItemStack item = event.getItem();
         if (item == null) return;
 

@@ -36,12 +36,14 @@ public final class HeldItemHider {
     private static final Field EQUIP_SLOT;
     private static final Field SPAWN_ENTITY_ID;
     private static final Field SPAWN_ITEM;
+    private static final Field[] SPAWN_FIELDS;
 
     static {
         Field equipEntityId = null;
         Field equipSlot = null;
         Field spawnEntityId = null;
         Field spawnItem = null;
+        Field[] spawnFields = PacketPlayOutNamedEntitySpawn.class.getDeclaredFields();
         try {
             equipEntityId = PacketPlayOutEntityEquipment.class.getDeclaredField("a");
             equipEntityId.setAccessible(true);
@@ -51,13 +53,18 @@ public final class HeldItemHider {
             spawnEntityId.setAccessible(true);
             spawnItem = PacketPlayOutNamedEntitySpawn.class.getDeclaredField("h");
             spawnItem.setAccessible(true);
+            for (Field f : spawnFields) {
+                f.setAccessible(true);
+            }
         } catch (NoSuchFieldException e) {
-            e.printStackTrace();
+            fr.neyuux.minigames.Plugin.getInstance().getLogger()
+                    .log(java.util.logging.Level.SEVERE, "[HeldItemHider] Impossible d'initialiser la réflexion NMS", e);
         }
         EQUIP_ENTITY_ID = equipEntityId;
         EQUIP_SLOT = equipSlot;
         SPAWN_ENTITY_ID = spawnEntityId;
         SPAWN_ITEM = spawnItem;
+        SPAWN_FIELDS = spawnFields;
     }
 
     private HeldItemHider() {
@@ -242,12 +249,28 @@ public final class HeldItemHider {
                             && SPAWN_ENTITY_ID != null && SPAWN_ITEM != null) {
                         int entityId = SPAWN_ENTITY_ID.getInt(msg);
                         if (HIDDEN_ENTITY_IDS.contains(entityId)) {
-                            SPAWN_ITEM.setInt(msg, 0);
+                            PacketPlayOutNamedEntitySpawn clone = cloneSpawnWithoutHeldItem((PacketPlayOutNamedEntitySpawn) msg);
+                            super.write(ctx, clone, promise);
+                            return;
                         }
                     }
                 }
                 super.write(ctx, msg, promise);
             }
         };
+    }
+
+    private static PacketPlayOutNamedEntitySpawn cloneSpawnWithoutHeldItem(PacketPlayOutNamedEntitySpawn original)
+            throws IllegalAccessException {
+        PacketPlayOutNamedEntitySpawn copy = new PacketPlayOutNamedEntitySpawn();
+        for (Field field : SPAWN_FIELDS) {
+            if (java.lang.reflect.Modifier.isStatic(field.getModifiers())) continue;
+            if (field == SPAWN_ITEM) {
+                field.setInt(copy, 0);
+            } else {
+                field.set(copy, field.get(original));
+            }
+        }
+        return copy;
     }
 }

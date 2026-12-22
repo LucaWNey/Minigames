@@ -36,7 +36,10 @@ public final class NMSUtils {
 
     public static void sendPacket(Player player, Packet<?> packet) {
         if (player == null || !player.isOnline() || packet == null) return;
-        ((CraftPlayer) player).getHandle().playerConnection.sendPacket(packet);
+        PlayerConnection conn = ((CraftPlayer) player).getHandle().playerConnection;
+        if (conn != null) {
+            conn.sendPacket(packet);
+        }
     }
 
     public static void sendPacket(Collection<Player> players, Packet<?> packet) {

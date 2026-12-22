@@ -45,7 +45,7 @@ public class OpSubCommand extends MGSubCommand {
             return;
         }
 
-        Player target = Bukkit.getPlayer(args[2]);
+        Player target = Bukkit.getPlayerExact(args[2]);
         if (target == null) {
             player.sendMessage(Plugin.getPrefix() + "§cJoueur introuvable.");
             return;
@@ -59,15 +59,27 @@ public class OpSubCommand extends MGSubCommand {
 
         GamePlayer gameTarget = optTarget.get();
         OpComparatorItem comparator = new OpComparatorItem();
+        fr.neyuux.minigames.enums.GameState state = plugin.getGameManager().getCurrentState();
+        boolean canTouchInventory = !gameTarget.isSpectator()
+                && (state == fr.neyuux.minigames.enums.GameState.WAITING
+                || state == fr.neyuux.minigames.enums.GameState.STARTING);
 
         if (action.equals("add")) {
             gameTarget.setOp(true);
-            target.getInventory().setItem(GameManager.CONFIG_ITEM_SLOT, comparator.build());
+            if (canTouchInventory) {
+                target.getInventory().setItem(GameManager.CONFIG_ITEM_SLOT, comparator.build());
+                target.updateInventory();
+            }
             player.sendMessage(Plugin.getPrefix() + "§a" + target.getName() + " est désormais OP.");
         } else if (action.equals("remove")) {
             gameTarget.setOp(false);
-            int slot = CustomItemStack.getSlot(target.getInventory(), comparator);
-            if (slot != -1) target.getInventory().setItem(slot, null);
+            if (canTouchInventory) {
+                int slot = CustomItemStack.getSlot(target.getInventory(), comparator);
+                if (slot != -1) {
+                    target.getInventory().setItem(slot, null);
+                    target.updateInventory();
+                }
+            }
             player.sendMessage(Plugin.getPrefix() + "§c" + target.getName() + " n'est plus OP.");
         } else {
             player.sendMessage(Plugin.getPrefix() + "§cUsage : /" + label + " op <add|remove|list> [joueur]");

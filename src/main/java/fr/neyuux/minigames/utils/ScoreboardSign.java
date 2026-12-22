@@ -180,7 +180,10 @@ public class ScoreboardSign {
     }
 
     private PacketPlayOutScoreboardScore removeLinePacket(String line) {
-        return new PacketPlayOutScoreboardScore(line);
+        PacketPlayOutScoreboardScore packet = new PacketPlayOutScoreboardScore(line);
+        setFieldValue(SCORE_OBJ, packet, player.getName());
+        setFieldValue(SCORE_ACTION, packet, PacketPlayOutScoreboardScore.EnumScoreboardAction.REMOVE);
+        return packet;
     }
 
     private static String truncate(String text, int maxLen) {

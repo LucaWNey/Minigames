@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
 
@@ -17,6 +18,7 @@ import java.util.List;
 @ToString
 public abstract class GameTeam {
 
+    @ToString.Exclude
     private final List<GamePlayer> players;
     private final GameTeamColor teamColor;
 
@@ -47,12 +49,16 @@ public abstract class GameTeam {
 
     public void join(GamePlayer player) {
         if (this.players.contains(player)) return;
+        if (player.getTeam() != null && player.getTeam() != this) {
+            player.getTeam().leave(player);
+        }
 
         this.players.forEach(gamePlayer -> gamePlayer.sendMessage(Plugin.getPrefix() + teamColor.getColor() + player.getName() + " a rejoint votre équipe !"));
 
         player.setTeam(this);
         this.players.add(player);
         this.getBukkitTeam().addEntry(player.getName());
+        syncChat(player);
 
         player.sendMessage(Plugin.getPrefix() + teamColor.getColor() + "Vous avez rejoint l'équipe " + teamColor.getDisplayName() + " !");
     }
@@ -62,6 +68,7 @@ public abstract class GameTeam {
 
         player.setTeam(null);
         this.getBukkitTeam().removeEntry(player.getName());
+        syncChat(player);
         player.sendMessage(Plugin.getPrefix() + teamColor.getColor() + "Vous avez quitté l'équipe " + teamColor.getDisplayName() + " !");
 
         this.players.forEach(gamePlayer -> gamePlayer.sendMessage(Plugin.getPrefix() + teamColor.getColor() + player.getName() + " a quitté votre équipe !"));
@@ -72,6 +79,14 @@ public abstract class GameTeam {
             player.setTeam(null);
             this.players.remove(player);
             this.getBukkitTeam().removeEntry(player.getName());
+            syncChat(player);
+        }
+    }
+
+    private void syncChat(GamePlayer gamePlayer) {
+        Player p = gamePlayer.getPlayer();
+        if (p != null && Plugin.getInstance() != null && Plugin.getInstance().getChatManager() != null) {
+            Plugin.getInstance().getChatManager().syncPlayer(p);
         }
     }
 

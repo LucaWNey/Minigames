@@ -41,7 +41,14 @@ public class NPC {
         this.location = spawnLocation.clone();
         MinecraftServer server = ((CraftServer) Bukkit.getServer()).getServer();
         WorldServer world = ((CraftWorld) spawnLocation.getWorld()).getHandle();
-        GameProfile profile = new GameProfile(UUID.randomUUID(), name);
+        String safeName = (name == null) ? "" : name;
+        if (safeName.length() > 16) {
+            safeName = safeName.substring(0, 16);
+            if (safeName.endsWith("§")) {
+                safeName = safeName.substring(0, 15);
+            }
+        }
+        GameProfile profile = new GameProfile(UUID.randomUUID(), safeName);
 
         this.handle = new EntityPlayer(server, world, profile, new PlayerInteractManager(world));
         this.handle.setLocation(

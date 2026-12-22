@@ -43,13 +43,7 @@ public class GlobalListener extends GameListener {
 
         Plugin.updateTab(player);
 
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            if (!online.equals(player)) {
-                online.showPlayer(player);
-                player.showPlayer(online);
-            }
-        }
-
+        boolean reconnectingInGame = false;
         if (optionalGamePlayer.isPresent()) {
             GamePlayer gamePlayer = optionalGamePlayer.get();
             gamePlayer.getWaitingMessages().forEach(player::sendMessage);
@@ -61,6 +55,7 @@ public class GlobalListener extends GameListener {
                     || this.gameManager.getCurrentState() == GameState.STARTING) {
                 this.gameManager.processPlayer(gamePlayer);
             } else if (this.gameManager.getGameClass() != null) {
+                reconnectingInGame = true;
                 this.gameManager.getGameClass().onPlayerReconnect(gamePlayer);
             }
         } else if (this.gameManager.getGameClass() != null) {
@@ -78,6 +73,16 @@ public class GlobalListener extends GameListener {
             this.gameManager.processPlayer(player);
         }
 
+        if (!reconnectingInGame) {
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                if (!online.equals(player)) {
+                    online.showPlayer(player);
+                    player.showPlayer(online);
+                }
+            }
+        }
+
+        plugin.getChatManager().syncPlayer(player);
         plugin.getScoreboardManager().createBoard(player);
         plugin.getEloDisplayManager().refreshAll();
     }
@@ -88,6 +93,7 @@ public class GlobalListener extends GameListener {
         Player player = ev.getPlayer();
         HeldItemHider.show(player);
         HeldItemHider.uninject(player);
+        fr.neyuux.minigames.utils.PacketEnderman.onPlayerQuit(player.getUniqueId());
         plugin.getScoreboardManager().deleteBoard(player);
         plugin.getActionBarManager().clearPlayer(player);
         plugin.getChatManager().removePlayer(player);
@@ -95,15 +101,7 @@ public class GlobalListener extends GameListener {
         if (this.gameManager.getCurrentState() != GameState.PLAYING) {
             plugin.getEloManager().unloadPlayer(player.getUniqueId());
             this.gameManager.getPlayer(player).ifPresent(gp -> {
-                if (gp.getTeam() != null) {
-                    GameTeam team = gp.getTeam();
-                    team.leave(gp);
-                    if (this.gameManager.getGameClass() instanceof Teams
-                            && this.gameManager.getGameClass().getTeamsSize() == 1
-                            && team.getPlayers().isEmpty()) {
-                        this.gameManager.getTeamManager().removeTeam(team);
-                    }
-                }
+                this.gameManager.leaveTeamIfSolo(gp);
                 this.gameManager.removePlayer(gp);
             });
         }
@@ -168,7 +166,7 @@ public class GlobalListener extends GameListener {
      * Enregistre l'historique des coups PvP (même si un jeu annule ensuite le coup fatal).
      * Ignoré si le PvP est désactivé par le jeu.
      */
-    @EventHandler(priority = EventPriority.MONITOR)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onRecordPvP(EntityDamageByEntityEvent ev) {
         if (!(ev.getEntity() instanceof Player) || !isPlaying() || !this.gameManager.getGameClass().canPvP()) return;
         Player attacker = resolveAttackerPlayer(ev.getDamager());
@@ -222,9 +220,12 @@ public class GlobalListener extends GameListener {
         ev.setCancelled(true);
         String message = ev.getMessage();
         Player player = ev.getPlayer();
-        Bukkit.getScheduler().runTask(Plugin.getInstance(), () ->
-                Plugin.getInstance().getChatManager().handleChat(player, message)
-        );
+        Plugin plugin = Plugin.getInstance();
+        if (plugin == null || !plugin.isEnabled()) return;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!plugin.isEnabled() || !player.isOnline()) return;
+            plugin.getChatManager().handleChat(player, message);
+        });
     }
 
     @EventHandler(priority = EventPriority.LOW)

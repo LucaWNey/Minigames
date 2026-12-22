@@ -55,8 +55,28 @@ public abstract class MGCommand implements TabExecutor {
         this.subCommands = new ArrayList<>();
     }
 
+    private CommandProvider registeredProvider;
+
     public void registerCommand(@NonNull CommandMap commandMap) {
-        commandMap.register("minigames", new CommandProvider(this));
+        this.registeredProvider = new CommandProvider(this);
+        commandMap.register("minigames", this.registeredProvider);
+    }
+
+    @SuppressWarnings("unchecked")
+    public void unregisterCommand(@NonNull CommandMap commandMap) {
+        if (this.registeredProvider == null) return;
+        try {
+            java.lang.reflect.Field field = org.bukkit.command.SimpleCommandMap.class.getDeclaredField("knownCommands");
+            field.setAccessible(true);
+            java.util.Map<String, Command> knownCommands = (java.util.Map<String, Command>) field.get(commandMap);
+            if (knownCommands != null) {
+                knownCommands.entrySet().removeIf(entry -> entry.getValue() == this.registeredProvider);
+            }
+        } catch (ReflectiveOperationException e) {
+            plugin.getLogger().log(java.util.logging.Level.WARNING, "[Commands] Impossible de désenregistrer /" + getName(), e);
+        }
+        this.registeredProvider.unregister(commandMap);
+        this.registeredProvider = null;
     }
 
     public void addSubCommand(MGSubCommand subCommand) {

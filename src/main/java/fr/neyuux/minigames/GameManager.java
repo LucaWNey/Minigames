@@ -58,6 +58,8 @@ public class GameManager {
 
         this.activeListeners.forEach(GameListener::unregister);
         this.activeListeners.clear();
+        plugin.getActionBarManager().clearAll();
+        fr.neyuux.minigames.utils.HeldItemHider.clear();
         plugin.getChatManager().clearTeamChats();
 
         this.teamManager.clearTeams();
@@ -71,6 +73,7 @@ public class GameManager {
 
         Bukkit.getOnlinePlayers().forEach(player -> {
             this.processPlayer(player);
+            plugin.getChatManager().syncPlayer(player);
             Plugin.updateTab(player);
             plugin.getScoreboardManager().updateBoard(player);
         });
@@ -82,10 +85,13 @@ public class GameManager {
             Bukkit.broadcastMessage(Plugin.getPrefix() + "§cImpossible de lancer un jeu sans être au lobby !");
             return;
         }
+        if (game == null || game.getClazz() == null) {
+            Bukkit.broadcastMessage(Plugin.getPrefix() + "§cCe mini-jeu n'est pas valide !");
+            return;
+        }
 
+        Plugin plugin = Plugin.getInstance();
         try {
-            Plugin plugin = Plugin.getInstance();
-
             this.gameClass = game.getClazz().newInstance();
             this.currentGame = gameClass.getGameEnum();
             this.currentState = GameState.WAITING;
@@ -105,18 +111,26 @@ public class GameManager {
                 GamePlayer gamePlayer = this.gameClass.createPlayer(player);
                 this.playersByUuid.put(gamePlayer.getPlayerUuid(), gamePlayer);
                 this.processPlayer(gamePlayer);
+                plugin.getChatManager().syncPlayer(player);
                 Plugin.updateTab(player);
                 plugin.getScoreboardManager().updateBoard(player);
             });
             plugin.getEloDisplayManager().refreshAll();
 
-        } catch (InstantiationException | IllegalAccessException e) {
-            throw new RuntimeException(e);
+        } catch (Exception e) {
+            plugin.getLogger().log(java.util.logging.Level.SEVERE, "[GameManager] Erreur au lancement de " + game.name(), e);
+            this.activeListeners.forEach(GameListener::unregister);
+            this.activeListeners.clear();
+            this.playersByUuid.clear();
+            this.gameClass = null;
+            this.currentGame = Games.NONE;
+            this.currentState = GameState.WAITING;
+            Bukkit.broadcastMessage(Plugin.getPrefix() + "§cErreur lors du lancement du mini-jeu !");
         }
     }
 
     public void startGame() {
-        if (this.gameClass == null || this.currentState == GameState.PLAYING) return;
+        if (this.gameClass == null || this.currentState == GameState.PLAYING || this.currentState == GameState.FINISHED) return;
         if (this.startTask != null) {
             this.startTask.cancel();
         }
@@ -139,9 +153,13 @@ public class GameManager {
                     Player p = gp.getPlayer();
                     if (p != null) {
                         p.getInventory().clear();
+                        p.getInventory().setArmorContents(new ItemStack[4]);
+                        p.getActivePotionEffects().forEach(effect -> p.removePotionEffect(effect.getType()));
+                        applyBaseEffects(p);
                         p.updateInventory();
                     }
                 }
+                Bukkit.getOnlinePlayers().forEach(p -> Plugin.getInstance().getChatManager().syncPlayer(p));
                 gameClass.start();
             })
             .changeExp()
@@ -180,6 +198,8 @@ public class GameManager {
         if (this.gameClass == null) return;
         this.cancelStart();
         plugin.getActionBarManager().clearAll();
+        fr.neyuux.minigames.utils.HeldItemHider.clear();
+        plugin.getChatManager().clearTeamChats();
         this.gameClass.stop();
         this.teamManager.clearTeams();
         GameTeamColor.resetNext();
@@ -198,6 +218,7 @@ public class GameManager {
             }
             Player p = gp.getPlayer();
             if (p != null) {
+                plugin.getChatManager().syncPlayer(p);
                 plugin.getScoreboardManager().updateBoard(p);
             }
         }
@@ -248,7 +269,7 @@ public class GameManager {
         player.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false), true);
     }
 
-    private void leaveTeamIfSolo(GamePlayer gamePlayer) {
+    public void leaveTeamIfSolo(GamePlayer gamePlayer) {
         if (gamePlayer.getTeam() != null) {
             GameTeam team = gamePlayer.getTeam();
             team.leave(gamePlayer);
@@ -284,6 +305,8 @@ public class GameManager {
                         this.currentGame.getSpawnZ()
                 )));
 
+        Plugin.getInstance().getChatManager().syncPlayer(player);
+
         if (this.gameClass != null) {
             this.gameClass.processSpectator(gamePlayer);
         }
@@ -294,6 +317,7 @@ public class GameManager {
         if (player == null) return;
 
         this.processPlayer(player, gamePlayer.isOp(), true);
+        Plugin.getInstance().getChatManager().syncPlayer(player);
 
         if (this.gameClass != null) {
             this.gameClass.processPlayer(gamePlayer);

@@ -33,6 +33,7 @@ public abstract class GamePlayer {
     private static final long MAX_DAMAGE_HISTORY_MS = 60_000L;
 
     @Nullable
+    @ToString.Exclude
     private GameTeam team;
     private String teamColor;
 
@@ -57,13 +58,17 @@ public abstract class GamePlayer {
     }
 
     public boolean isOnline() {
-        OfflinePlayer offlinePlayer = this.getOfflinePlayer();
-        return offlinePlayer != null && offlinePlayer.isOnline();
+        Player player = this.getPlayer();
+        return player != null && player.isOnline();
     }
 
     public String getName() {
+        Player player = this.getPlayer();
+        if (player != null && player.getName() != null) {
+            return player.getName();
+        }
         OfflinePlayer offlinePlayer = this.getOfflinePlayer();
-        return (offlinePlayer == null ? "PlaceHolder" : offlinePlayer.getName());
+        return (offlinePlayer == null || offlinePlayer.getName() == null ? "PlaceHolder" : offlinePlayer.getName());
     }
 
     public String getTeamColor() {

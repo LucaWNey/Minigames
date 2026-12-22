@@ -43,6 +43,7 @@ public class Plugin extends JavaPlugin {
     private EloManager eloManager;
     private EloDisplayManager eloDisplayManager;
     private World world;
+    private final java.util.List<fr.neyuux.minigames.commands.builder.MGCommand> registeredCommands = new java.util.ArrayList<>();
 
 
     @Override
@@ -86,6 +87,7 @@ public class Plugin extends JavaPlugin {
         for (Player online : Bukkit.getOnlinePlayers()) {
             this.eloManager.preloadOnlinePlayerAsync(online);
             this.gameManager.processPlayer(online, false);
+            this.chatManager.syncPlayer(online);
             Plugin.updateTab(online);
             this.scoreboardManager.createBoard(online);
         }
@@ -109,15 +111,21 @@ public class Plugin extends JavaPlugin {
         if (this.actionBarManager != null) {
             this.actionBarManager.stop();
         }
+        if (this.eloDisplayManager != null) {
+            this.eloDisplayManager.hideAll();
+        }
+        CommandMap commandMap = this.getCommandMap();
+        for (fr.neyuux.minigames.commands.builder.MGCommand cmd : this.registeredCommands) {
+            cmd.unregisterCommand(commandMap);
+        }
+        this.registeredCommands.clear();
+        fr.neyuux.minigames.items.CustomItemListener.clearHandlers();
 
         if (this.databaseManager != null) {
             this.databaseManager.close();
         }
-
-        if (this.eloDisplayManager != null) {
-            this.eloDisplayManager.hideAll();
-        }
         super.onDisable();
+        INSTANCE = null;
     }
 
     public static Plugin getInstance() {
@@ -142,8 +150,13 @@ public class Plugin extends JavaPlugin {
     }
 
     private void registerCommands(@NonNull CommandMap commandMap) {
-        new MGMainCommand(this).registerCommand(commandMap);
-        new DiamantsCommand(this).registerCommand(commandMap);
+        MGMainCommand mainCmd = new MGMainCommand(this);
+        mainCmd.registerCommand(commandMap);
+        this.registeredCommands.add(mainCmd);
+
+        DiamantsCommand diamantsCmd = new DiamantsCommand(this);
+        diamantsCmd.registerCommand(commandMap);
+        this.registeredCommands.add(diamantsCmd);
     }
 
 
