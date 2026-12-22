@@ -167,15 +167,18 @@ public class Expedition {
 
         this.currentRound++;
         game.incrementTotalRounds();
-        for (DPlayer dp : this.players) {
-            dp.incrementRoundsSurvived();
-        }
         this.cardsDrawn.add(drawnCard);
 
         boolean isFatalDanger = false;
         if (drawnCard instanceof DangerCard) {
             DangerCard.DangerCardType dangerType = ((DangerCard) drawnCard).getCardType();
             isFatalDanger = dangersThisExpedition.stream().anyMatch(d -> d.getCardType() == dangerType);
+        }
+
+        if (!isFatalDanger) {
+            for (DPlayer dp : this.players) {
+                dp.incrementRoundsSurvived();
+            }
         }
 
         this.currentRoom = game.getRoomManager().getRoomForCard(drawnCard, isFatalDanger);
@@ -400,6 +403,7 @@ public class Expedition {
             p.setHealth(p.getMaxHealth());
             p.setGameMode(GameMode.SPECTATOR);
             HeldItemHider.show(p);
+            HeldItemHider.setSpectatorViewer(p, true);
             if (revelationCinematic.isActive()) {
                 revelationCinematic.syncSpectatorVisibility();
             } else {
@@ -428,6 +432,9 @@ public class Expedition {
     }
 
     public Location getSpectatorJoinLocation() {
+        if (revelationCinematic.isActive() && revelationCinematic.getActiveSpecLocation() != null) {
+            return revelationCinematic.getActiveSpecLocation();
+        }
         for (DPlayer active : this.players) {
             Player p = active.getPlayer();
             if (p != null && p.isOnline() && p.getGameMode() != GameMode.SPECTATOR) {

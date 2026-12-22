@@ -17,6 +17,10 @@ public class DEndSubCommand extends DiamantsSubCommand {
     public void executeCommand(@NonNull Player player, @NonNull String label, @NonNull String[] args) {
         DiamantsGame game = requireRunningGame(player);
         if (game == null) return;
+        if (plugin.getGameManager().getCurrentState() == fr.neyuux.minigames.enums.GameState.FINISHED) {
+            player.sendMessage(Plugin.getPrefix() + "§cLa partie est déjà terminée.");
+            return;
+        }
 
         game.endGame();
         player.sendMessage(Plugin.getPrefix() + "§aFin de partie déclenchée.");

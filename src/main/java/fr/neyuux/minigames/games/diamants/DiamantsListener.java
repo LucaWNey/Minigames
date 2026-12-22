@@ -100,12 +100,15 @@ public class DiamantsListener extends GameListener {
         boolean voidDeath = lastDamage != null && lastDamage.getCause() == EntityDamageEvent.DamageCause.VOID;
 
         Bukkit.getScheduler().runTaskLater(Plugin.getInstance(), () -> {
+            if (!player.isOnline()) return;
             if (player.isDead()) {
                 player.spigot().respawn();
                 GameManager.applyBaseEffects(player);
                 game.getTrapManager().showActiveTrapTo(player);
             }
-            player.teleport(deathLoc);
+            if (!voidDeath) {
+                player.teleport(deathLoc);
+            }
             if (expedition != null && dPlayer != null) {
                 expedition.eliminatePlayer(dPlayer, player.getKiller(), voidDeath);
             }
@@ -204,8 +207,17 @@ public class DiamantsListener extends GameListener {
         DiamantsGame game = diamants.getCurrentGame();
         if (game == null || game.getCurrentExpedition() == null) return;
 
-        if (game.getCurrentExpedition().getChestManager().isManagedInventory(event.getInventory())) {
+        Expedition expedition = game.getCurrentExpedition();
+        if (expedition.getChestManager().isManagedInventory(event.getInventory())) {
             event.setCancelled(true);
+            return;
+        }
+        if (expedition.getPhase() == Expedition.ExpeditionPhase.CHOICE
+                && event.getWhoClicked() instanceof Player) {
+            DPlayer dPlayer = game.getDPlayer((Player) event.getWhoClicked());
+            if (dPlayer != null && expedition.getPlayers().contains(dPlayer)) {
+                event.setCancelled(true);
+            }
         }
     }
 

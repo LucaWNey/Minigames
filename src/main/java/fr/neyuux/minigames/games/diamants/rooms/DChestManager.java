@@ -47,8 +47,9 @@ public class DChestManager {
                     slot = EXTENDED_PLAYER_SLOTS[i];
                 }
 
+                String color = dp.getTeamColor() != null ? dp.getTeamColor() : "§f";
                 ItemStack diamondStack = new CustomItemStack(Material.DIAMOND, Math.min(64, sharePerPlayer))
-                        .setDisplayName(dp.getTeamColor() + "§lPart de " + dp.getName())
+                        .setDisplayName(color + "§lPart de " + dp.getName())
                         .setLore(
                                 " §8§l| §fMontant : §b" + sharePerPlayer + " diamant" + (sharePerPlayer > 1 ? "s" : ""),
                                 "",

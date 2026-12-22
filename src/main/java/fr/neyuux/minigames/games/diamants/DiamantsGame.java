@@ -20,6 +20,7 @@ import org.bukkit.*;
 import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.meta.FireworkMeta;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -85,7 +86,10 @@ public class DiamantsGame {
             }
         }
 
-        roomManager.getEntranceRoom().getSpawn().getWorld().setTime(18000L);
+        Location entranceSpawn = roomManager.getEntranceRoom() != null ? roomManager.getEntranceRoom().getSpawn() : null;
+        if (entranceSpawn != null && entranceSpawn.getWorld() != null) {
+            entranceSpawn.getWorld().setTime(18000L);
+        }
         this.podiumRevealed = false;
         this.matchStartedAtMs = System.currentTimeMillis();
         this.lastMatchDeltas = Collections.emptyMap();
@@ -132,6 +136,8 @@ public class DiamantsGame {
                 if (p.getGameMode() == GameMode.SPECTATOR && p.getSpectatorTarget() != null) {
                     p.setSpectatorTarget(null);
                 }
+                p.removePotionEffect(PotionEffectType.BLINDNESS);
+                p.removePotionEffect(PotionEffectType.POISON);
                 p.setGameMode(GameMode.ADVENTURE);
                 p.setHealth(p.getMaxHealth());
                 p.setFoodLevel(20);
@@ -158,6 +164,8 @@ public class DiamantsGame {
             if (p.getGameMode() == GameMode.SPECTATOR && p.getSpectatorTarget() != null) {
                 p.setSpectatorTarget(null);
             }
+            p.removePotionEffect(PotionEffectType.BLINDNESS);
+            p.removePotionEffect(PotionEffectType.POISON);
             p.setGameMode(GameMode.ADVENTURE);
             p.setHealth(p.getMaxHealth());
             p.setFoodLevel(20);
@@ -214,6 +222,7 @@ public class DiamantsGame {
             currentExpedition.cancel();
             currentExpedition = null;
         }
+        trapManager.cleanupCurrentTrap();
         if (endGameWaitTask != null) {
             endGameWaitTask.cancel();
             endGameWaitTask = null;
@@ -225,6 +234,9 @@ public class DiamantsGame {
     }
 
     public void endGame() {
+        if (Plugin.getInstance().getGameManager().getCurrentState() == GameState.FINISHED) {
+            return;
+        }
         forceStop();
         Plugin.getInstance().getGameManager().setCurrentState(GameState.FINISHED);
         this.podiumRevealed = false;

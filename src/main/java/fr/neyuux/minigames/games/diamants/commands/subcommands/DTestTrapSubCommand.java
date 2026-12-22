@@ -23,8 +23,6 @@ import java.util.stream.Collectors;
 
 public class DTestTrapSubCommand extends DiamantsSubCommand {
 
-    private final DTrapManager debugTrapManager = new DTrapManager();
-
     public DTestTrapSubCommand(@NonNull Plugin plugin) {
         super(plugin, "testtrap", "Teste un piège en mode safe/fatal (ou stop)", MGCommand.OP_USE);
     }
@@ -36,10 +34,15 @@ public class DTestTrapSubCommand extends DiamantsSubCommand {
             return;
         }
 
+        Diamants diamants = getDiamants();
+        if (diamants == null) {
+            player.sendMessage(Plugin.getPrefix() + "§cDiamants doit être chargé pour utiliser cette commande.");
+            return;
+        }
+
         if (args[1].equalsIgnoreCase("stop")) {
-            debugTrapManager.cleanupCurrentTrap();
-            Diamants diamants = getDiamants();
-            if (diamants != null && diamants.getCurrentGame() != null) {
+            diamants.getDebugTrapManager().cleanupCurrentTrap();
+            if (diamants.getCurrentGame() != null) {
                 diamants.getCurrentGame().getTrapManager().cleanupCurrentTrap();
             }
             player.sendMessage(Plugin.getPrefix() + "§aPiège de test nettoyé.");
@@ -55,8 +58,7 @@ public class DTestTrapSubCommand extends DiamantsSubCommand {
         }
 
         boolean fatal = args.length >= 3 && args[2].equalsIgnoreCase("fatal");
-        Diamants diamants = getDiamants();
-        DiamantsGame game = (diamants != null) ? diamants.getCurrentGame() : null;
+        DiamantsGame game = diamants.getCurrentGame();
 
         DRoomManager roomManager = (game != null) ? game.getRoomManager() : new DRoomManager();
         DRoom room = roomManager.getRoomForCard(new DangerCard(type), fatal);
@@ -70,7 +72,7 @@ public class DTestTrapSubCommand extends DiamantsSubCommand {
                 ? game.getDPlayer(player)
                 : new DPlayer(player);
 
-        DTrapManager targetManager = (game != null) ? game.getTrapManager() : debugTrapManager;
+        DTrapManager targetManager = (game != null) ? game.getTrapManager() : diamants.getDebugTrapManager();
         targetManager.trigger(type, expedition, room, new ArrayList<>(Collections.singletonList(victim)), fatal);
         player.sendMessage(Plugin.getPrefix() + "§eTest du piège §c" + type.name() + " §7(" + (fatal ? "§4FATAL" : "§aSAFE")
                 + "§7) lancé ! §7Utilise §f/" + label + " testtrap stop §7pour nettoyer.");

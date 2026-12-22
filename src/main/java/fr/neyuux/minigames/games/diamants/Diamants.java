@@ -27,6 +27,8 @@ public class Diamants extends GameClass implements Teams {
     public static final DiamantsConfiguration CONFIG = new DiamantsConfiguration();
 
     private DiamantsGame currentGame;
+    private final fr.neyuux.minigames.games.diamants.traps.DTrapManager debugTrapManager =
+            new fr.neyuux.minigames.games.diamants.traps.DTrapManager();
 
     @Override
     public Games getGameEnum() {
@@ -59,6 +61,7 @@ public class Diamants extends GameClass implements Teams {
 
     @Override
     public void onDisable() {
+        debugTrapManager.cleanupCurrentTrap();
     }
 
     @Override
@@ -68,17 +71,19 @@ public class Diamants extends GameClass implements Teams {
 
     @Override
     public boolean canStart() {
-        return !gameManager.getPlayingPlayers().isEmpty();
+        return !gameManager.getPlayingPlayers().isEmpty() && !CONFIG.getDefaultDeck().isEmpty();
     }
 
     @Override
     public void start() {
+        debugTrapManager.cleanupCurrentTrap();
         currentGame = new DiamantsGame(this);
         currentGame.start();
     }
 
     @Override
     public void stop() {
+        debugTrapManager.cleanupCurrentTrap();
         if (currentGame != null) {
             currentGame.forceStop();
             currentGame = null;

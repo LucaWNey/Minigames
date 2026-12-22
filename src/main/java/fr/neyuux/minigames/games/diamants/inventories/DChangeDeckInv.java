@@ -54,7 +54,7 @@ public class DChangeDeckInv implements InventoryProvider {
             DangerCard.DangerCardType type = dangers[i];
             int count = (int) config.countDangers(type);
 
-            contents.set(1, 2 + i, ClickableItem.of(new CustomItemStack(Material.REDSTONE, Math.max(1, count))
+            contents.set(1, 2 + i, ClickableItem.of(new CustomItemStack(Material.REDSTONE, Math.min(64, Math.max(1, count)))
                     .setDisplayName("§cDanger : §l" + type.name())
                     .setLore(
                             " §8§l| §fQuantité : §c" + count,

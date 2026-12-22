@@ -239,11 +239,7 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
             this.stalker.destroy();
             this.stalker = null;
         }
-        Set<UUID> toRestore = new HashSet<>(this.affectedPlayers);
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            toRestore.add(online.getUniqueId());
-        }
-        for (UUID uuid : toRestore) {
+        for (UUID uuid : this.affectedPlayers) {
             Player p = Bukkit.getPlayer(uuid);
             if (p != null && p.isOnline()) {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false), true);

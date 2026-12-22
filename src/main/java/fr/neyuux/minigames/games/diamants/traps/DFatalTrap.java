@@ -19,6 +19,7 @@ public interface DFatalTrap {
     }
 
     default String getDeathMessage(DPlayer victim, @Nullable Entity killer) {
-        return victim.getTeamColor() + victim.getName() + " §ca succombé à la calamité !";
+        String color = victim.getTeamColor() != null ? victim.getTeamColor() : "§f";
+        return color + victim.getName() + " §ca succombé à la calamité !";
     }
 }

@@ -196,13 +196,12 @@ class DChoicePhase {
             dp.setReady(false);
             Player p = dp.getPlayer();
             if (p != null) {
-                ItemStack s3 = p.getInventory().getItem(CONTINUE_SLOT);
-                if (s3 != null && s3.getType() == Material.INK_SACK) {
-                    p.getInventory().setItem(CONTINUE_SLOT, null);
-                }
-                ItemStack s5 = p.getInventory().getItem(LEAVE_SLOT);
-                if (s5 != null && s5.getType() == Material.INK_SACK) {
-                    p.getInventory().setItem(LEAVE_SLOT, null);
+                ItemStack[] contents = p.getInventory().getContents();
+                for (int i = 0; i < contents.length; i++) {
+                    ItemStack item = contents[i];
+                    if (item != null && item.getType() == Material.INK_SACK) {
+                        p.getInventory().setItem(i, null);
+                    }
                 }
                 p.updateInventory();
             }
