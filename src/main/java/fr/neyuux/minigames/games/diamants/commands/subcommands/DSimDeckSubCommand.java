@@ -39,6 +39,12 @@ public class DSimDeckSubCommand extends DiamantsSubCommand {
 
     @Override
     public void executeCommand(@NonNull Player player, @NonNull String label, @NonNull String[] args) {
+        Diamants diamants = this.getDiamants();
+        if (diamants == null) {
+            player.sendMessage(Plugin.getPrefix() + "§cLe mini-jeu Diamants n'est pas actif.");
+            return;
+        }
+
         if (!running.compareAndSet(false, true)) {
             player.sendMessage(Plugin.getPrefix() + "§cUne simulation du deck est déjà en cours.");
             return;
@@ -97,6 +103,7 @@ public class DSimDeckSubCommand extends DiamantsSubCommand {
 
         final int totalIterations = iterations;
         final boolean shouldWriteLast = writeLast;
+        final DiamantsSimulationStorage storage = diamants.getDiamantsSimulationStorage();
         sendToConfigurators(Plugin.getPrefix() + "§eSimulation lancée (§f" + totalIterations + " §eparties | §f"
                 + snapshot.getPlayerCount() + " §ejoueurs | §f" + snapshot.getExpeditions() + " §eexp. | §f"
                 + snapshot.getDeckSize() + " §ecartes)...");
@@ -106,7 +113,6 @@ public class DSimDeckSubCommand extends DiamantsSubCommand {
                 Pcg64Random random = new Pcg64Random(SecureRandomSeedGenerator.DEFAULT_INSTANCE);
                 DiamantsSimulationResult result = DiamantsDeckSimulator.simulate(snapshot, totalIterations, random);
 
-                DiamantsSimulationStorage storage = this.getDiamants().getDiamantsSimulationStorage();
                 boolean cacheSaved = storage != null && storage.saveToCache(result);
                 boolean lastSaved = shouldWriteLast && storage != null && storage.saveLastSimulation(result);
 
