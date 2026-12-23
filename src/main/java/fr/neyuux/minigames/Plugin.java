@@ -8,6 +8,7 @@ import fr.neyuux.minigames.elo.EloConfig;
 import fr.neyuux.minigames.elo.EloDisplayManager;
 import fr.neyuux.minigames.elo.EloManager;
 import fr.neyuux.minigames.games.diamants.commands.builder.DiamantsCommand;
+import fr.neyuux.minigames.games.diamants.simulation.DiamantsSimulationStorage;
 import fr.neyuux.minigames.items.CustomItemListener;
 import fr.neyuux.minigames.listeners.GlobalListener;
 import fr.neyuux.minigames.utils.HeldItemHider;
@@ -23,7 +24,9 @@ import org.bukkit.craftbukkit.v1_8_R3.CraftServer;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.File;
 import java.sql.SQLException;
+import java.util.Locale;
 import java.util.logging.Level;
 import fr.neyuux.minigames.commands.builder.MGCommand;
 import java.util.ArrayList;
@@ -45,6 +48,7 @@ public class Plugin extends JavaPlugin {
     private DatabaseManager databaseManager;
     private EloManager eloManager;
     private EloDisplayManager eloDisplayManager;
+    private DiamantsSimulationStorage diamantsSimulationStorage;
     private World world;
     private final List<MGCommand> registeredCommands = new ArrayList<>();
 
@@ -54,6 +58,11 @@ public class Plugin extends JavaPlugin {
         INSTANCE = this;
 
         this.saveDefaultConfig();
+        this.initGameDataFolders();
+        this.diamantsSimulationStorage = new DiamantsSimulationStorage(
+                this.getGameDataFolder(Games.DIAMANTS),
+                this.getLogger()
+        );
 
         DatabaseConfig dbConfig = new DatabaseConfig(this.getConfig());
         this.databaseManager = new DatabaseManager(dbConfig, this.getLogger());
@@ -150,6 +159,27 @@ public class Plugin extends JavaPlugin {
 
     public CommandMap getCommandMap() {
         return ((CraftServer) Bukkit.getServer()).getCommandMap();
+    }
+
+    private void initGameDataFolders() {
+        for (Games game : Games.values()) {
+            if (game == Games.NONE) continue;
+            File folder = getGameDataFolder(game);
+            if (!folder.exists() && !folder.mkdirs()) {
+                this.getLogger().warning("Impossible de créer le dossier de configuration pour " + game.name() + " : " + folder.getPath());
+            }
+        }
+    }
+
+    public File getGameDataFolder(@NonNull Games game) {
+        if (game == Games.NONE) {
+            return this.getDataFolder();
+        }
+        File folder = new File(this.getDataFolder(), game.name().toLowerCase(Locale.ROOT));
+        if (!folder.exists()) {
+            folder.mkdirs();
+        }
+        return folder;
     }
 
     private void registerCommands(@NonNull CommandMap commandMap) {

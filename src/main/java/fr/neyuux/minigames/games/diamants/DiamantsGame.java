@@ -9,6 +9,8 @@ import fr.neyuux.minigames.elo.MatchRecord;
 import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.games.diamants.cards.DangerCard;
 import fr.neyuux.minigames.games.diamants.rooms.DRoomManager;
+import fr.neyuux.minigames.games.diamants.simulation.DiamantsDeckConfigSnapshot;
+import fr.neyuux.minigames.games.diamants.simulation.DiamantsSimulationStorage;
 import fr.neyuux.minigames.games.diamants.traps.DTrapManager;
 import fr.neyuux.minigames.tasks.WaitTask;
 import fr.neyuux.minigames.teams.GameTeam;
@@ -266,6 +268,21 @@ public class DiamantsGame {
                 .meta("fatal_traps_triggered", new ArrayList<>(this.fatalTrapsTriggered))
                 .meta("total_rounds", this.totalRounds)
                 .meta("total_diamonds_lost", this.totalDiamondsLost);
+
+        String deckConfigKey = DiamantsDeckConfigSnapshot.fromConfiguration(
+                Diamants.CONFIG,
+                this.playersByUuid.size()
+        ).getConfigKey();
+        recordBuilder.meta("deck_config_key", deckConfigKey);
+
+        DiamantsSimulationStorage simStorage = Plugin.getInstance().getDiamantsSimulationStorage();
+        if (simStorage != null) {
+            DiamantsSimulationStorage.CachedEntry expected = simStorage.get(deckConfigKey);
+            if (expected != null) {
+                recordBuilder.meta("expected_diamonds_mean", expected.getExpectedMean());
+                recordBuilder.meta("expected_diamonds_std", expected.getExpectedStd());
+            }
+        }
 
         for (List<DPlayer> group : this.finalRanking) {
             for (DPlayer dp : group) {
