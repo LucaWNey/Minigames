@@ -73,6 +73,8 @@ class DiamantsDeckSimulatorTest {
         assertTrue(result.getAvgRevealedPerGame() > 0.0);
         assertTrue(result.getAvgSecuredPerGame() > 0.0);
         assertTrue(result.getAvgDeathRound() >= 2.0);
+        assertTrue(result.getAvgExpeditionRounds() >= 2.0);
+        assertTrue(result.getAvgTheoreticalDoubleDangerRound() >= result.getAvgDeathRound());
         assertEquals(5, result.getAvgDeathRoundByExpedition().length);
     }
 
@@ -92,6 +94,8 @@ class DiamantsDeckSimulatorTest {
         assertEquals(2.0, result.getAvgDeathRoundByExpedition()[0], 1e-9);
         assertEquals(0.0, result.getAvgDeathRoundByExpedition()[1], 1e-9);
         assertEquals(0.5, result.getFatalExpeditionRate(), 1e-9);
+        assertEquals(1.5, result.getAvgExpeditionRounds(), 1e-9);
+        assertEquals(2.0, result.getAvgTheoreticalDoubleDangerRound(), 1e-9);
     }
 
     @Test
@@ -113,6 +117,8 @@ class DiamantsDeckSimulatorTest {
         assertNotNull(cached);
         assertEquals(DiamantsSimulationStorage.round(result.getExpectedMean(), 2), cached.getExpectedMean(), 1e-9);
         assertEquals(DiamantsSimulationStorage.round(result.getExpectedStd(), 2), cached.getExpectedStd(), 1e-9);
+        assertEquals(DiamantsSimulationStorage.round(result.getAvgExpeditionRounds(), 2), cached.getAvgExpeditionRounds(), 1e-9);
+        assertEquals(DiamantsSimulationStorage.round(result.getAvgTheoreticalDoubleDangerRound(), 2), cached.getAvgTheoreticalDoubleDangerRound(), 1e-9);
         assertEquals(1_000, cached.getIterations());
         assertFalse(cached.getSimulatedAt().isEmpty());
 
@@ -125,5 +131,7 @@ class DiamantsDeckSimulatorTest {
         assertEquals(4, lastYaml.getInt("player_count"));
         assertEquals(1_000, lastYaml.getInt("iterations"));
         assertEquals(cached.getExpectedMean(), lastYaml.getDouble("metrics.expected_mean"), 1e-9);
+        assertEquals(cached.getAvgExpeditionRounds(), lastYaml.getDouble("metrics.avg_expedition_rounds"), 1e-9);
+        assertEquals(cached.getAvgTheoreticalDoubleDangerRound(), lastYaml.getDouble("metrics.avg_theoretical_double_danger_round"), 1e-9);
     }
 }

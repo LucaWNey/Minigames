@@ -25,6 +25,8 @@ public class DiamantsSimulationResult {
     private final double avgRevealedPerGame;
     private final double avgSecuredPerGame;
     private final double avgDeathRound;
+    private final double avgExpeditionRounds;
+    private final double avgTheoreticalDoubleDangerRound;
     private final double fatalExpeditionRate;
     private final double[] avgDeathRoundByExpedition;
 }

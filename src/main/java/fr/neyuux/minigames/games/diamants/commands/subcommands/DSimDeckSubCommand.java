@@ -154,8 +154,12 @@ public class DSimDeckSubCommand extends DiamantsSubCommand {
                 result.getAvgRevealedPerGame(), result.getAvgSecuredPerGame(), result.getLossRate() * 100.0));
 
         lines.add(String.format(Locale.US,
-                " §8• §fManche moy. de mort §8: §c%.2f §7(calamité : %.1f%% des exp.)",
-                result.getAvgDeathRound(), result.getFatalExpeditionRate() * 100.0));
+                " §8• §fDurée moy. d'exp. §8: §e%.2f §7manches §8(calamité : %.1f%% des exp.)",
+                result.getAvgExpeditionRounds(), result.getFatalExpeditionRate() * 100.0));
+
+        lines.add(String.format(Locale.US,
+                " §8• §fManche moy. de mort §8: §c%.2f §7(sans sorties : §f%.2f§7)",
+                result.getAvgDeathRound(), result.getAvgTheoreticalDoubleDangerRound()));
 
         double[] byExp = result.getAvgDeathRoundByExpedition();
         if (byExp.length > 0) {

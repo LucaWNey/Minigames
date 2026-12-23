@@ -70,6 +70,8 @@ public class DiamantsSimulationStorage {
                         sec.getDouble("loss_rate", 0.0),
                         sec.getDouble("standard_error", 0.0),
                         sec.getDouble("avg_death_round", 0.0),
+                        sec.getDouble("avg_expedition_rounds", 0.0),
+                        sec.getDouble("avg_theoretical_double_danger_round", 0.0),
                         sec.getInt("iterations", 0),
                         sec.getString("simulated_at", "")
                 );
@@ -100,6 +102,8 @@ public class DiamantsSimulationStorage {
                 round(result.getLossRate(), 4),
                 round(result.getStandardError(), 4),
                 round(result.getAvgDeathRound(), 2),
+                round(result.getAvgExpeditionRounds(), 2),
+                round(result.getAvgTheoreticalDoubleDangerRound(), 2),
                 result.getIterations(),
                 result.getSimulatedAt()
         );
@@ -132,6 +136,8 @@ public class DiamantsSimulationStorage {
             yaml.set(base + "winner_mean", entry.getWinnerMean());
             yaml.set(base + "loss_rate", entry.getLossRate());
             yaml.set(base + "avg_death_round", entry.getAvgDeathRound());
+            yaml.set(base + "avg_expedition_rounds", entry.getAvgExpeditionRounds());
+            yaml.set(base + "avg_theoretical_double_danger_round", entry.getAvgTheoreticalDoubleDangerRound());
             yaml.set(base + "iterations", entry.getIterations());
             yaml.set(base + "simulated_at", entry.getSimulatedAt());
 
@@ -180,6 +186,8 @@ public class DiamantsSimulationStorage {
             yaml.set("metrics.avg_revealed_per_game", round(result.getAvgRevealedPerGame(), 2));
             yaml.set("metrics.avg_secured_per_game", round(result.getAvgSecuredPerGame(), 2));
             yaml.set("metrics.avg_death_round", round(result.getAvgDeathRound(), 2));
+            yaml.set("metrics.avg_expedition_rounds", round(result.getAvgExpeditionRounds(), 2));
+            yaml.set("metrics.avg_theoretical_double_danger_round", round(result.getAvgTheoreticalDoubleDangerRound(), 2));
             yaml.set("metrics.fatal_expedition_rate", round(result.getFatalExpeditionRate(), 4));
 
             double[] byExp = result.getAvgDeathRoundByExpedition();
@@ -237,6 +245,8 @@ public class DiamantsSimulationStorage {
         private final double lossRate;
         private final double standardError;
         private final double avgDeathRound;
+        private final double avgExpeditionRounds;
+        private final double avgTheoreticalDoubleDangerRound;
         private final int iterations;
         private final String simulatedAt;
     }

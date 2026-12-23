@@ -49,8 +49,11 @@ public final class DiamantsDeckSimulator {
         long[] deathRoundSumByExp = new long[expeditions];
         long[] deathCountByExp = new long[expeditions];
         long totalExpeditionsRun = 0L;
+        long totalExpeditionRounds = 0L;
         long totalDeathRounds = 0L;
         long totalFatalExpeditions = 0L;
+        long totalTheoreticalDeathRounds = 0L;
+        long totalTheoreticalFatalExpeditions = 0L;
 
         long totalWinnerScore = 0L;
         long totalRevealedAllGames = 0L;
@@ -88,6 +91,7 @@ public final class DiamantsDeckSimulator {
                 int dangersSeenCount = 0;
                 int round = 0;
                 int removedCount = 0;
+                boolean hitFatal = false;
 
                 for (int drawIdx = 0; drawIdx < deckSize && activeCount > 0; drawIdx++) {
                     int card = deck[drawIdx];
@@ -99,10 +103,13 @@ public final class DiamantsDeckSimulator {
                             // Double calamité : perte des poches et retrait définitif de cette copie du piège
                             deck[drawIdx] = REMOVED_CARD;
                             removedCount++;
+                            hitFatal = true;
                             deathRoundSumByExp[exp] += round;
                             deathCountByExp[exp]++;
                             totalDeathRounds += round;
                             totalFatalExpeditions++;
+                            totalTheoreticalDeathRounds += round;
+                            totalTheoreticalFatalExpeditions++;
                             activeCount = 0;
                             break;
                         }
@@ -177,6 +184,26 @@ public final class DiamantsDeckSimulator {
                             }
                         }
                         activeCount -= leavingCount;
+                    }
+                }
+
+                totalExpeditionRounds += round;
+
+                // Si tout le monde est sorti avant une calamité, scanne le reste du deck (sans le modifier)
+                // pour mesurer la manche théorique du 1er double danger sans sorties volontaires.
+                if (!hitFatal) {
+                    int theoMask = seenDangersMask;
+                    for (int k = round; k < deckSize; k++) {
+                        int remainingCard = deck[k];
+                        if (remainingCard < 0 && remainingCard != REMOVED_CARD) {
+                            int dangerBit = 1 << (-(remainingCard + 1));
+                            if ((theoMask & dangerBit) != 0) {
+                                totalTheoreticalDeathRounds += (k + 1);
+                                totalTheoreticalFatalExpeditions++;
+                                break;
+                            }
+                            theoMask |= dangerBit;
+                        }
                     }
                 }
 
@@ -260,6 +287,12 @@ public final class DiamantsDeckSimulator {
         double avgDeathRound = totalFatalExpeditions > 0
                 ? (double) totalDeathRounds / totalFatalExpeditions
                 : 0.0;
+        double avgExpeditionRounds = totalExpeditionsRun > 0
+                ? (double) totalExpeditionRounds / totalExpeditionsRun
+                : 0.0;
+        double avgTheoreticalDoubleDangerRound = totalTheoreticalFatalExpeditions > 0
+                ? (double) totalTheoreticalDeathRounds / totalTheoreticalFatalExpeditions
+                : 0.0;
         double fatalExpeditionRate = totalExpeditionsRun > 0
                 ? (double) totalFatalExpeditions / totalExpeditionsRun
                 : 0.0;
@@ -291,6 +324,8 @@ public final class DiamantsDeckSimulator {
                 avgRevealedPerGame,
                 avgSecuredPerGame,
                 avgDeathRound,
+                avgExpeditionRounds,
+                avgTheoreticalDoubleDangerRound,
                 fatalExpeditionRate,
                 avgDeathByExp
         );
