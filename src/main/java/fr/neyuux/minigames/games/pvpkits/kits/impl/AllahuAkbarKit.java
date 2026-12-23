@@ -3,7 +3,7 @@ package fr.neyuux.minigames.games.pvpkits.kits.impl;
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.games.pvpkits.PKPlayer;
 import fr.neyuux.minigames.games.pvpkits.PvPKitsGame;
-import fr.neyuux.minigames.games.pvpkits.items.PvPKitsItemFactory;
+import fr.neyuux.minigames.items.CustomItemStack;
 import fr.neyuux.minigames.games.pvpkits.kits.Kit;
 import fr.neyuux.minigames.games.pvpkits.kits.KitType;
 import fr.neyuux.minigames.utils.NMSUtils;
@@ -40,37 +40,37 @@ public class AllahuAkbarKit extends Kit {
     @Override
     public void equip(Player player) {
         PlayerInventory inv = player.getInventory();
-        inv.setHelmet(PvPKitsItemFactory.armor(
+        inv.setHelmet(CustomItemStack.armor(
                 Material.CHAINMAIL_HELMET, "§2Casque " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 4,
                 Enchantment.PROTECTION_EXPLOSIONS, 4
         ));
-        inv.setChestplate(PvPKitsItemFactory.armor(
+        inv.setChestplate(CustomItemStack.armor(
                 Material.CHAINMAIL_CHESTPLATE, "§1Plastron " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 1,
                 Enchantment.PROTECTION_EXPLOSIONS, 2
         ));
-        inv.setLeggings(PvPKitsItemFactory.armor(
+        inv.setLeggings(CustomItemStack.armor(
                 Material.CHAINMAIL_LEGGINGS, "§bPantalon " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 1,
                 Enchantment.PROTECTION_EXPLOSIONS, 2
         ));
-        inv.setBoots(PvPKitsItemFactory.armor(
+        inv.setBoots(CustomItemStack.armor(
                 Material.CHAINMAIL_BOOTS, "§aBottes " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 3,
                 Enchantment.PROTECTION_EXPLOSIONS, 4
         ));
 
         inv.addItem(
-                PvPKitsItemFactory.item(
+                CustomItemStack.item(
                         Material.GOLD_SWORD, 1, (short) 0,
                         "§4Épée " + getType().getDisplayName(), null, false,
                         Enchantment.KNOCKBACK, 2,
                         Enchantment.DAMAGE_ALL, 3
                 ),
-                PvPKitsItemFactory.item(Material.FLINT_AND_STEEL, 1, (short) 0, "§6Briquet " + getType().getDisplayName(), null, false),
-                PvPKitsItemFactory.item(Material.TNT, 8, (short) 0, null, null, false),
-                PvPKitsItemFactory.item(Material.DIRT, 16, (short) 0, null, null, false)
+                CustomItemStack.item(Material.FLINT_AND_STEEL, 1, (short) 0, "§6Briquet " + getType().getDisplayName(), null, false),
+                CustomItemStack.item(Material.TNT, 8, (short) 0, null, null, false),
+                CustomItemStack.item(Material.DIRT, 16, (short) 0, null, null, false)
         );
     }
 

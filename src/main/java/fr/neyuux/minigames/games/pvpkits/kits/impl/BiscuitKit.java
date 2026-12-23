@@ -2,7 +2,7 @@ package fr.neyuux.minigames.games.pvpkits.kits.impl;
 
 import fr.neyuux.minigames.games.pvpkits.PKPlayer;
 import fr.neyuux.minigames.games.pvpkits.PvPKitsGame;
-import fr.neyuux.minigames.games.pvpkits.items.PvPKitsItemFactory;
+import fr.neyuux.minigames.items.CustomItemStack;
 import fr.neyuux.minigames.games.pvpkits.kits.Kit;
 import fr.neyuux.minigames.games.pvpkits.kits.KitType;
 import org.bukkit.Material;
@@ -33,39 +33,39 @@ public class BiscuitKit extends Kit {
     @Override
     public void equip(Player player) {
         PlayerInventory inv = player.getInventory();
-        inv.setHelmet(PvPKitsItemFactory.armor(
+        inv.setHelmet(CustomItemStack.armor(
                 Material.IRON_HELMET, "§2Casque " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 2
         ));
-        inv.setChestplate(PvPKitsItemFactory.armor(
+        inv.setChestplate(CustomItemStack.armor(
                 Material.IRON_CHESTPLATE, "§1Plastron " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 2
         ));
-        inv.setLeggings(PvPKitsItemFactory.armor(
+        inv.setLeggings(CustomItemStack.armor(
                 Material.IRON_LEGGINGS, "§bPantalon " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 1
         ));
-        inv.setBoots(PvPKitsItemFactory.armor(
+        inv.setBoots(CustomItemStack.armor(
                 Material.IRON_BOOTS, "§aBottes " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 2
         ));
 
         inv.addItem(
-                PvPKitsItemFactory.item(
+                CustomItemStack.item(
                         Material.IRON_SWORD, 1, (short) 0,
                         "§4Épée " + getType().getDisplayName(), null, false,
                         Enchantment.DAMAGE_ALL, 2
                 ),
-                PvPKitsItemFactory.item(
+                CustomItemStack.item(
                         Material.STONE_PICKAXE, 1, (short) 0,
                         "§dPioche " + getType().getDisplayName(), null, false,
                         Enchantment.DIG_SPEED, 1
                 ),
-                PvPKitsItemFactory.item(
+                CustomItemStack.item(
                         Material.GOLDEN_APPLE, 3, (short) 0,
                         "§ePomme en Or " + getType().getDisplayName(), null, false
                 ),
-                PvPKitsItemFactory.item(
+                CustomItemStack.item(
                         Material.COOKIE, 5, (short) 0,
                         SUPER_BISCUIT_NAME,
                         Arrays.asList(
@@ -76,8 +76,8 @@ public class BiscuitKit extends Kit {
                         true,
                         Enchantment.DURABILITY, 1
                 ),
-                PvPKitsItemFactory.item(Material.IRON_BLOCK, 8, (short) 0, null, null, false),
-                PvPKitsItemFactory.item(Material.COAL_BLOCK, 16, (short) 0, null, null, false)
+                CustomItemStack.item(Material.IRON_BLOCK, 8, (short) 0, null, null, false),
+                CustomItemStack.item(Material.COAL_BLOCK, 16, (short) 0, null, null, false)
         );
     }
 
@@ -91,7 +91,7 @@ public class BiscuitKit extends Kit {
 
     @Override
     public boolean activateCS(Player player) {
-        ItemStack megaCookie = PvPKitsItemFactory.item(
+        ItemStack megaCookie = CustomItemStack.item(
                 Material.COOKIE, 1, (short) 0,
                 MEGA_BISCUIT_NAME,
                 Arrays.asList(

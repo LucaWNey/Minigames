@@ -4,7 +4,7 @@ import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.games.pvpkits.PKPlayer;
 import fr.neyuux.minigames.games.pvpkits.PvPKitsGame;
 import fr.neyuux.minigames.games.pvpkits.PvPKitsLocations;
-import fr.neyuux.minigames.games.pvpkits.items.PvPKitsItemFactory;
+import fr.neyuux.minigames.items.CustomItemStack;
 import fr.neyuux.minigames.games.pvpkits.kits.Kit;
 import fr.neyuux.minigames.games.pvpkits.kits.KitType;
 import fr.neyuux.minigames.utils.NMSUtils;
@@ -50,35 +50,35 @@ public class MacronKit extends Kit {
     @Override
     public void equip(Player player) {
         PlayerInventory inv = player.getInventory();
-        inv.setHelmet(PvPKitsItemFactory.armor(
+        inv.setHelmet(CustomItemStack.armor(
                 Material.GOLD_HELMET, "§2Casque " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 3
         ));
-        inv.setChestplate(PvPKitsItemFactory.armor(
+        inv.setChestplate(CustomItemStack.armor(
                 Material.GOLD_CHESTPLATE, "§1Plastron " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 3
         ));
-        inv.setLeggings(PvPKitsItemFactory.armor(
+        inv.setLeggings(CustomItemStack.armor(
                 Material.GOLD_LEGGINGS, "§bPantalon " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 4
         ));
-        inv.setBoots(PvPKitsItemFactory.armor(
+        inv.setBoots(CustomItemStack.armor(
                 Material.GOLD_BOOTS, "§aBottes " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 2
         ));
 
         inv.addItem(
-                PvPKitsItemFactory.item(
+                CustomItemStack.item(
                         Material.GOLD_SWORD, 1, (short) 0,
                         "§4Épée " + getType().getDisplayName(), null, false,
                         Enchantment.DAMAGE_ALL, 3
                 ),
-                PvPKitsItemFactory.item(
+                CustomItemStack.item(
                         Material.MONSTER_EGG, 2, (short) 94,
                         CRS_TAG, null, true,
                         Enchantment.DURABILITY, 1
                 ),
-                PvPKitsItemFactory.potion(
+                CustomItemStack.potion(
                         PotionType.SPEED, PotionEffectType.SPEED, 20 * 60, 0,
                         false, (short) 0, "§bSpeed §860s"
                 )
@@ -113,11 +113,11 @@ public class MacronKit extends Kit {
         Zombie zombie = (Zombie) world.spawnEntity(loc, EntityType.ZOMBIE);
         EntityEquipment eq = zombie.getEquipment();
         Color navy = Color.fromBGR(0x0c0e32);
-        eq.setHelmet(PvPKitsItemFactory.armor(Material.LEATHER_HELMET, null, navy));
-        eq.setChestplate(PvPKitsItemFactory.armor(Material.IRON_CHESTPLATE, null, null, Enchantment.PROTECTION_ENVIRONMENTAL, 4));
-        eq.setLeggings(PvPKitsItemFactory.armor(Material.LEATHER_LEGGINGS, null, navy));
-        eq.setBoots(PvPKitsItemFactory.armor(Material.LEATHER_BOOTS, null, navy));
-        eq.setItemInHand(PvPKitsItemFactory.item(
+        eq.setHelmet(CustomItemStack.armor(Material.LEATHER_HELMET, null, navy));
+        eq.setChestplate(CustomItemStack.armor(Material.IRON_CHESTPLATE, null, null, Enchantment.PROTECTION_ENVIRONMENTAL, 4));
+        eq.setLeggings(CustomItemStack.armor(Material.LEATHER_LEGGINGS, null, navy));
+        eq.setBoots(CustomItemStack.armor(Material.LEATHER_BOOTS, null, navy));
+        eq.setItemInHand(CustomItemStack.item(
                 Material.STICK, 1, (short) 0, null, null, false,
                 Enchantment.DAMAGE_ALL, 4,
                 Enchantment.KNOCKBACK, 1
@@ -166,7 +166,7 @@ public class MacronKit extends Kit {
 
         Zombie zombie = (Zombie) world.spawnEntity(loc, EntityType.ZOMBIE);
         EntityEquipment eq = zombie.getEquipment();
-        eq.setChestplate(PvPKitsItemFactory.armor(
+        eq.setChestplate(CustomItemStack.armor(
                 Material.GOLD_CHESTPLATE, null, null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 6,
                 Enchantment.PROTECTION_PROJECTILE, 6

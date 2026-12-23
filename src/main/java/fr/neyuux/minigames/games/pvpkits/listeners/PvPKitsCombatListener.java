@@ -1,6 +1,7 @@
 package fr.neyuux.minigames.games.pvpkits.listeners;
 
 import fr.neyuux.minigames.GameListener;
+import fr.neyuux.minigames.GamePlayer;
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.games.pvpkits.PKPlayer;
 import fr.neyuux.minigames.games.pvpkits.PvPKits;
@@ -19,6 +20,7 @@ import org.bukkit.potion.PotionEffectType;
 import javax.annotation.Nullable;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -26,6 +28,8 @@ import java.util.UUID;
  * et l'attribution fiable des éliminations pendant la phase {@code COMBAT}.
  */
 public class PvPKitsCombatListener extends GameListener {
+
+    private static final double LAST_HIT_TIMEOUT_SECONDS = 10.0;
 
     private final PvPKits pvpkits;
 
@@ -76,7 +80,7 @@ public class PvPKitsCombatListener extends GameListener {
         }
 
         double finalDamage = event.getFinalDamage();
-        victim.recordAttributedHit(shooter.getPlayerUuid(), "flèche");
+        victim.recordDamager(shooter.getPlayerUuid(), "flèche");
         shooter.addDamageDealt(finalDamage);
 
         if (shooter.getActiveKit() instanceof MilitaireKit && ((MilitaireKit) shooter.getActiveKit()).isArrowRainActive()) {
@@ -139,7 +143,7 @@ public class PvPKitsCombatListener extends GameListener {
         }
 
         double finalDamage = event.getFinalDamage();
-        victim.recordAttributedHit(attacker.getPlayerUuid(), "coup");
+        victim.recordDamager(attacker.getPlayerUuid(), "coup");
         attacker.addDamageDealt(finalDamage);
 
         if (victimPlayer.getHealth() <= finalDamage) {
@@ -169,7 +173,7 @@ public class PvPKitsCombatListener extends GameListener {
                 return;
             }
             if (!victim.equals(owner)) {
-                victim.recordAttributedHit(owner.getPlayerUuid(), "explosion de TNT");
+                victim.recordDamager(owner.getPlayerUuid(), "explosion de TNT");
                 owner.addDamageDealt(event.getFinalDamage());
             }
         }
@@ -207,7 +211,7 @@ public class PvPKitsCombatListener extends GameListener {
             return;
         }
         if (shooter != null) {
-            victim.recordAttributedHit(shooter.getPlayerUuid(), "potion");
+            victim.recordDamager(shooter.getPlayerUuid(), "potion");
             shooter.addDamageDealt(event.getFinalDamage());
         }
 
@@ -232,7 +236,7 @@ public class PvPKitsCombatListener extends GameListener {
                 ? "Gilet Jaune"
                 : "CRS";
         if (owner != null) {
-            victim.recordAttributedHit(owner.getPlayerUuid(), context);
+            victim.recordDamager(owner.getPlayerUuid(), context);
             owner.addDamageDealt(event.getFinalDamage());
         }
 
@@ -290,10 +294,11 @@ public class PvPKitsCombatListener extends GameListener {
         event.setDamage(0.0);
         event.setCancelled(true);
 
-        UUID killerUuid = victim.getRecentAttributedKillerUuid();
+        Optional<GamePlayer.DamageRecord> lastHit = victim.getLastDamageRecord(LAST_HIT_TIMEOUT_SECONDS);
+        UUID killerUuid = lastHit.map(GamePlayer.DamageRecord::getDamagerUuid).orElse(null);
         PKPlayer killer = (killerUuid != null) ? game.getPKPlayer(killerUuid) : null;
         String killerName = (killer != null && killer.getPlayer() != null) ? killer.getPlayer().getDisplayName() : null;
-        String ctx = victim.getRecentHitContext();
+        String ctx = lastHit.map(GamePlayer.DamageRecord::getContext).orElse(null);
 
         String deathMessage = buildEnvironmentalDeathMessage(victimPlayer.getDisplayName(), event.getCause(), killerName, ctx);
         game.eliminate(victim, killer, deathMessage);

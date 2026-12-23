@@ -7,7 +7,6 @@ import fr.neyuux.minigames.games.pvpkits.PvPKitsGame;
 import fr.neyuux.minigames.games.pvpkits.enums.CSState;
 import fr.neyuux.minigames.games.pvpkits.inventories.CSChoiceInv;
 import fr.neyuux.minigames.games.pvpkits.inventories.TeamTargetSelectorInv;
-import fr.neyuux.minigames.games.pvpkits.items.PvPKitsItemFactory;
 import fr.neyuux.minigames.games.pvpkits.kits.Kit;
 import fr.neyuux.minigames.games.pvpkits.kits.KitType;
 import fr.neyuux.minigames.items.CustomItemStack;
@@ -66,17 +65,17 @@ public class XRayeurKit extends Kit {
     @Override
     public void equip(Player player) {
         PlayerInventory inv = player.getInventory();
-        inv.setHelmet(PvPKitsItemFactory.armor(Material.DIAMOND_HELMET, "§2Casque " + getType().getDisplayName(), null));
-        inv.setChestplate(PvPKitsItemFactory.armor(Material.DIAMOND_CHESTPLATE, "§1Plastron " + getType().getDisplayName(), null));
-        inv.setLeggings(PvPKitsItemFactory.armor(Material.DIAMOND_LEGGINGS, "§bPantalon " + getType().getDisplayName(), null));
-        inv.setBoots(PvPKitsItemFactory.armor(Material.DIAMOND_BOOTS, "§aBottes " + getType().getDisplayName(), null));
+        inv.setHelmet(CustomItemStack.armor(Material.DIAMOND_HELMET, "§2Casque " + getType().getDisplayName(), null));
+        inv.setChestplate(CustomItemStack.armor(Material.DIAMOND_CHESTPLATE, "§1Plastron " + getType().getDisplayName(), null));
+        inv.setLeggings(CustomItemStack.armor(Material.DIAMOND_LEGGINGS, "§bPantalon " + getType().getDisplayName(), null));
+        inv.setBoots(CustomItemStack.armor(Material.DIAMOND_BOOTS, "§aBottes " + getType().getDisplayName(), null));
 
         inv.addItem(
-                PvPKitsItemFactory.item(Material.DIAMOND_SWORD, 1, (short) 0, "§4Épée " + getType().getDisplayName(), null, false),
-                PvPKitsItemFactory.item(Material.DIAMOND_PICKAXE, 1, (short) 0, "§dPioche " + getType().getDisplayName(), null, false, Enchantment.DIG_SPEED, 3),
-                PvPKitsItemFactory.item(Material.GOLDEN_APPLE, 5, (short) 0, "§ePomme en Or " + getType().getDisplayName(), null, false),
-                PvPKitsItemFactory.item(Material.DIAMOND_BLOCK, 16, (short) 0, null, null, false),
-                PvPKitsItemFactory.item(Material.GOLD_BLOCK, 32, (short) 0, null, null, false)
+                CustomItemStack.item(Material.DIAMOND_SWORD, 1, (short) 0, "§4Épée " + getType().getDisplayName(), null, false),
+                CustomItemStack.item(Material.DIAMOND_PICKAXE, 1, (short) 0, "§dPioche " + getType().getDisplayName(), null, false, Enchantment.DIG_SPEED, 3),
+                CustomItemStack.item(Material.GOLDEN_APPLE, 5, (short) 0, "§ePomme en Or " + getType().getDisplayName(), null, false),
+                CustomItemStack.item(Material.DIAMOND_BLOCK, 16, (short) 0, null, null, false),
+                CustomItemStack.item(Material.GOLD_BLOCK, 32, (short) 0, null, null, false)
         );
         applyPassives(player);
     }

@@ -5,7 +5,6 @@ import fr.neyuux.minigames.games.pvpkits.PKPlayer;
 import fr.neyuux.minigames.games.pvpkits.PvPKitsGame;
 import fr.neyuux.minigames.games.pvpkits.enums.CSState;
 import fr.neyuux.minigames.games.pvpkits.inventories.CSChoiceInv;
-import fr.neyuux.minigames.games.pvpkits.items.PvPKitsItemFactory;
 import fr.neyuux.minigames.games.pvpkits.kits.Kit;
 import fr.neyuux.minigames.games.pvpkits.kits.KitType;
 import fr.neyuux.minigames.items.CustomItemStack;
@@ -70,22 +69,22 @@ public class MilitaireKit extends Kit {
     @Override
     public void equip(Player player) {
         PlayerInventory inv = player.getInventory();
-        inv.setHelmet(PvPKitsItemFactory.armor(Material.LEATHER_HELMET, "§2Casque " + getType().getDisplayName(), GREEN_ARMOR, Enchantment.PROTECTION_ENVIRONMENTAL, 2));
-        inv.setChestplate(PvPKitsItemFactory.armor(Material.CHAINMAIL_CHESTPLATE, "§1Plastron " + getType().getDisplayName(), null, Enchantment.PROTECTION_ENVIRONMENTAL, 5, Enchantment.PROTECTION_PROJECTILE, 4));
-        inv.setLeggings(PvPKitsItemFactory.armor(Material.LEATHER_LEGGINGS, "§bPantalon " + getType().getDisplayName(), GREEN_ARMOR, Enchantment.PROTECTION_ENVIRONMENTAL, 2));
-        inv.setBoots(PvPKitsItemFactory.armor(Material.LEATHER_BOOTS, "§aBottes " + getType().getDisplayName(), GREEN_ARMOR, Enchantment.PROTECTION_ENVIRONMENTAL, 2));
+        inv.setHelmet(CustomItemStack.armor(Material.LEATHER_HELMET, "§2Casque " + getType().getDisplayName(), GREEN_ARMOR, Enchantment.PROTECTION_ENVIRONMENTAL, 2));
+        inv.setChestplate(CustomItemStack.armor(Material.CHAINMAIL_CHESTPLATE, "§1Plastron " + getType().getDisplayName(), null, Enchantment.PROTECTION_ENVIRONMENTAL, 5, Enchantment.PROTECTION_PROJECTILE, 4));
+        inv.setLeggings(CustomItemStack.armor(Material.LEATHER_LEGGINGS, "§bPantalon " + getType().getDisplayName(), GREEN_ARMOR, Enchantment.PROTECTION_ENVIRONMENTAL, 2));
+        inv.setBoots(CustomItemStack.armor(Material.LEATHER_BOOTS, "§aBottes " + getType().getDisplayName(), GREEN_ARMOR, Enchantment.PROTECTION_ENVIRONMENTAL, 2));
 
         inv.addItem(
-                PvPKitsItemFactory.item(Material.IRON_SWORD, 1, (short) 0, "§4Épée " + getType().getDisplayName(), null, false, Enchantment.DAMAGE_ALL, 1),
-                PvPKitsItemFactory.item(Material.BOW, 1, (short) 0, "§cArc " + getType().getDisplayName(), null, false, Enchantment.ARROW_DAMAGE, 1),
-                PvPKitsItemFactory.item(
+                CustomItemStack.item(Material.IRON_SWORD, 1, (short) 0, "§4Épée " + getType().getDisplayName(), null, false, Enchantment.DAMAGE_ALL, 1),
+                CustomItemStack.item(Material.BOW, 1, (short) 0, "§cArc " + getType().getDisplayName(), null, false, Enchantment.ARROW_DAMAGE, 1),
+                CustomItemStack.item(
                         Material.BREAD, 15, (short) 0,
                         "§6§lPains " + getType().getDisplayName(),
                         Collections.singletonList("§dVous régénère §4§l0.5\u2764 §det donne §e1\u2764 d'absorption"),
                         true,
                         Enchantment.DURABILITY, 1
                 ),
-                PvPKitsItemFactory.item(Material.ARROW, 20, (short) 0, null, null, false)
+                CustomItemStack.item(Material.ARROW, 20, (short) 0, null, null, false)
         );
     }
 

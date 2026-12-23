@@ -6,7 +6,6 @@ import fr.neyuux.minigames.games.pvpkits.PvPKitsGame;
 import fr.neyuux.minigames.games.pvpkits.enums.CSState;
 import fr.neyuux.minigames.games.pvpkits.inventories.CSChoiceInv;
 import fr.neyuux.minigames.games.pvpkits.inventories.TeamTargetSelectorInv;
-import fr.neyuux.minigames.games.pvpkits.items.PvPKitsItemFactory;
 import fr.neyuux.minigames.games.pvpkits.kits.Kit;
 import fr.neyuux.minigames.games.pvpkits.kits.KitType;
 import fr.neyuux.minigames.items.CustomItemStack;
@@ -75,30 +74,30 @@ public class SorciereKit extends Kit {
         PlayerInventory inv = player.getInventory();
         Color purple = Color.fromBGR(0x84538b);
 
-        inv.setHelmet(PvPKitsItemFactory.armor(
+        inv.setHelmet(CustomItemStack.armor(
                 Material.LEATHER_HELMET, "§2Casque " + getType().getDisplayName(), purple,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 3
         ));
-        inv.setChestplate(PvPKitsItemFactory.armor(
+        inv.setChestplate(CustomItemStack.armor(
                 Material.DIAMOND_CHESTPLATE, "§1Plastron " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 2
         ));
-        inv.setLeggings(PvPKitsItemFactory.armor(
+        inv.setLeggings(CustomItemStack.armor(
                 Material.LEATHER_LEGGINGS, "§bPantalon " + getType().getDisplayName(), purple,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 5
         ));
-        inv.setBoots(PvPKitsItemFactory.armor(
+        inv.setBoots(CustomItemStack.armor(
                 Material.DIAMOND_BOOTS, "§aBottes " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 2
         ));
 
         inv.addItem(
-                PvPKitsItemFactory.item(
+                CustomItemStack.item(
                         Material.WOOD_SWORD, 1, (short) 0,
                         "§4Épée " + getType().getDisplayName(), null, false,
                         Enchantment.DAMAGE_ALL, 4
                 ),
-                PvPKitsItemFactory.item(
+                CustomItemStack.item(
                         Material.DISPENSER, 1, (short) 0,
                         "§6Générateur de §c§lPotions " + getType().getDisplayName(),
                         Arrays.asList(
@@ -110,10 +109,10 @@ public class SorciereKit extends Kit {
                         true,
                         Enchantment.DURABILITY, 1
                 ),
-                PvPKitsItemFactory.potion(PotionType.WEAKNESS, PotionEffectType.WEAKNESS, 400, 0, true, (short) 0, "§8Weakness §820s"),
-                PvPKitsItemFactory.potion(PotionType.SLOWNESS, PotionEffectType.SLOW, 400, 0, true, (short) 0, "§7Slowness §820s"),
-                PvPKitsItemFactory.potion(PotionType.INSTANT_DAMAGE, PotionEffectType.HARM, 0, 0, true, (short) 16398, "§4Instant damage §f1"),
-                PvPKitsItemFactory.potion(PotionType.INSTANT_DAMAGE, PotionEffectType.HARM, 0, 1, true, (short) 16460, "§4Instant damage §c2")
+                CustomItemStack.potion(PotionType.WEAKNESS, PotionEffectType.WEAKNESS, 400, 0, true, (short) 0, "§8Weakness §820s"),
+                CustomItemStack.potion(PotionType.SLOWNESS, PotionEffectType.SLOW, 400, 0, true, (short) 0, "§7Slowness §820s"),
+                CustomItemStack.potion(PotionType.INSTANT_DAMAGE, PotionEffectType.HARM, 0, 0, true, (short) 16398, "§4Instant damage §f1"),
+                CustomItemStack.potion(PotionType.INSTANT_DAMAGE, PotionEffectType.HARM, 0, 1, true, (short) 16460, "§4Instant damage §c2")
         );
     }
 
@@ -238,7 +237,7 @@ public class SorciereKit extends Kit {
                         targetPlayer.setMaxHealth(newMax);
                         targetPlayer.setHealth(Math.min(targetPlayer.getHealth(), newMax));
                         targetPlayer.addPotionEffect(new PotionEffect(PotionEffectType.POISON, 20 * 10, 0), true);
-                        target.recordAttributedHit(owner.getPlayerUuid(), "poison de sorcière");
+                        target.recordDamager(owner.getPlayerUuid(), "poison de sorcière");
 
                         targetPlayer.sendMessage(Plugin.getPrefix() + player.getDisplayName()
                                 + " §ca utilisé " + Choice.EMPOISONNEMENT.getDisplayName()

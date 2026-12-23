@@ -5,6 +5,7 @@ import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
 import fr.neyuux.minigames.utils.NMSUtils;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.HumanEntity;
@@ -14,8 +15,15 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.LeatherArmorMeta;
+import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.inventory.meta.SkullMeta;
+import org.bukkit.potion.Potion;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.potion.PotionType;
 
+import javax.annotation.Nullable;
 import java.lang.reflect.Field;
 import java.util.*;
 import java.util.function.BiConsumer;
@@ -269,6 +277,110 @@ public class CustomItemStack {
         }
 
         return this.item;
+    }
+
+    public CustomItemStack setLeatherColor(@Nullable Color color) {
+        if (color != null) {
+            ItemMeta meta = item.getItemMeta();
+            if (meta instanceof LeatherArmorMeta) {
+                ((LeatherArmorMeta) meta).setColor(color);
+                item.setItemMeta(meta);
+            }
+        }
+        return this;
+    }
+
+    public CustomItemStack addUnsafeEnchants(Object... enchantsAndLevels) {
+        ItemMeta meta = item.getItemMeta();
+        boolean changed = false;
+        for (int i = 0; i + 1 < enchantsAndLevels.length; i += 2) {
+            if (enchantsAndLevels[i] instanceof Enchantment && enchantsAndLevels[i + 1] instanceof Integer) {
+                meta.addEnchant((Enchantment) enchantsAndLevels[i], (Integer) enchantsAndLevels[i + 1], true);
+                changed = true;
+            }
+        }
+        if (changed) {
+            item.setItemMeta(meta);
+        }
+        return this;
+    }
+
+    public CustomItemStack setPotionEffect(
+            PotionType type,
+            PotionEffectType effectType,
+            int durationTicks,
+            int amplifier,
+            boolean splash
+    ) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta instanceof PotionMeta) {
+            PotionMeta potionMeta = (PotionMeta) meta;
+            potionMeta.clearCustomEffects();
+            potionMeta.addCustomEffect(new PotionEffect(effectType, durationTicks, amplifier, true, true), true);
+            item.setItemMeta(potionMeta);
+            Potion potion = new Potion(type);
+            potion.setSplash(splash);
+            potion.apply(item);
+        }
+        return this;
+    }
+
+    public static ItemStack armor(
+            Material material,
+            @Nullable String name,
+            @Nullable Color leatherColor,
+            Object... enchantsAndLevels
+    ) {
+        CustomItemStack cis = new CustomItemStack(material);
+        if (name != null) {
+            cis.setDisplayName(name);
+        }
+        cis.addUnsafeEnchants(enchantsAndLevels);
+        if (!cis.item.containsEnchantment(Enchantment.DURABILITY)) {
+            cis.setUnbreakable(true);
+        }
+        cis.setLeatherColor(leatherColor);
+        return cis.build();
+    }
+
+    public static ItemStack item(
+            Material material,
+            int amount,
+            short durability,
+            @Nullable String name,
+            @Nullable List<String> lore,
+            boolean hideEnchants,
+            Object... enchantsAndLevels
+    ) {
+        CustomItemStack cis = new CustomItemStack(material, amount).setDamage(durability);
+        if (name != null) {
+            cis.setDisplayName(name);
+        }
+        if (lore != null) {
+            cis.setLore(lore);
+        }
+        cis.addUnsafeEnchants(enchantsAndLevels);
+        if (!cis.item.containsEnchantment(Enchantment.DURABILITY)) {
+            cis.setUnbreakable(true);
+        }
+        if (hideEnchants) {
+            cis.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+        }
+        return cis.build();
+    }
+
+    public static ItemStack potion(
+            PotionType type,
+            PotionEffectType effectType,
+            int durationTicks,
+            int amplifier,
+            boolean splash,
+            short durability,
+            String name
+    ) {
+        return new CustomItemStack(item(Material.POTION, 1, durability, name, null, false))
+                .setPotionEffect(type, effectType, durationTicks, amplifier, splash)
+                .build();
     }
 
     public static int getSlot(Inventory inv, CustomItemStack customItemStack) {

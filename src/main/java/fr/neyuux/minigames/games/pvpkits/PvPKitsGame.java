@@ -102,7 +102,6 @@ public class PvPKitsGame {
             pkp.setDeaths(0);
             pkp.setDamageDealt(0.0);
             pkp.setCsUses(0);
-            pkp.clearAttributedHit();
             pkp.clearDamagers();
 
             // Reset joueur avant équipement
@@ -239,6 +238,10 @@ public class PvPKitsGame {
         }
     }
 
+    public static boolean isLastSurvivingEnemy(int aliveTeamsCount, int victimTeamAliveCount) {
+        return victimTeamAliveCount <= 1 && aliveTeamsCount <= 2;
+    }
+
     public boolean infectPlayer(PKPlayer lgPlayer, PKPlayer victim, LoupGarouKit lgKit) {
         PKTeam lgTeam = lgPlayer.getPKTeam();
         PKTeam oldTeam = victim.getPKTeam();
@@ -248,7 +251,13 @@ public class PvPKitsGame {
             return false;
         }
 
-        boolean oldTeamEmptied = oldTeam.getAlivePlayers().size() <= 1;
+        int victimTeamAlive = oldTeam.getAlivePlayers().size();
+        // Si la victime est le dernier adversaire en vie, on la laisse mourir normalement pour préserver le ranked
+        if (isLastSurvivingEnemy(getAliveTeams().size(), victimTeamAlive)) {
+            return false;
+        }
+
+        boolean oldTeamEmptied = victimTeamAlive <= 1;
         oldTeam.leave(victim);
         lgTeam.join(victim);
         lgKit.consumeInfect();

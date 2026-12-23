@@ -7,7 +7,6 @@ import fr.neyuux.minigames.games.pvpkits.PvPKitsGame;
 import fr.neyuux.minigames.games.pvpkits.enums.CSState;
 import fr.neyuux.minigames.games.pvpkits.inventories.CSChoiceInv;
 import fr.neyuux.minigames.games.pvpkits.inventories.DeadTeammateReviveInv;
-import fr.neyuux.minigames.games.pvpkits.items.PvPKitsItemFactory;
 import fr.neyuux.minigames.games.pvpkits.kits.Kit;
 import fr.neyuux.minigames.games.pvpkits.kits.KitType;
 import fr.neyuux.minigames.items.CustomItemStack;
@@ -63,43 +62,43 @@ public class HealerKit extends Kit {
     @Override
     public void equip(Player player) {
         PlayerInventory inv = player.getInventory();
-        inv.setHelmet(PvPKitsItemFactory.armor(
+        inv.setHelmet(CustomItemStack.armor(
                 Material.IRON_HELMET, "§2Casque " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 2
         ));
-        inv.setChestplate(PvPKitsItemFactory.armor(
+        inv.setChestplate(CustomItemStack.armor(
                 Material.IRON_CHESTPLATE, "§1Plastron " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 1
         ));
-        inv.setLeggings(PvPKitsItemFactory.armor(
+        inv.setLeggings(CustomItemStack.armor(
                 Material.IRON_LEGGINGS, "§bPantalon " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 1
         ));
-        inv.setBoots(PvPKitsItemFactory.armor(
+        inv.setBoots(CustomItemStack.armor(
                 Material.IRON_BOOTS, "§aBottes " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 2
         ));
 
         inv.addItem(
-                PvPKitsItemFactory.item(
+                CustomItemStack.item(
                         Material.IRON_SWORD, 1, (short) 0,
                         "§4Épée " + getType().getDisplayName(), null, false,
                         Enchantment.KNOCKBACK, 1,
                         Enchantment.DAMAGE_ALL, 1
                 ),
-                PvPKitsItemFactory.potion(
+                CustomItemStack.potion(
                         PotionType.REGEN, PotionEffectType.REGENERATION, 20 * 16, 1,
                         true, (short) 0, "§dRégénération §c2 §816s"
                 ),
-                PvPKitsItemFactory.potion(
+                CustomItemStack.potion(
                         PotionType.REGEN, PotionEffectType.REGENERATION, 20 * 33, 0,
                         true, (short) 0, "§dRégénération §f1 §833s"
                 ),
-                PvPKitsItemFactory.potion(
+                CustomItemStack.potion(
                         PotionType.INSTANT_HEAL, PotionEffectType.HEAL, 0, 0,
                         true, (short) 16453, "§dInstant health §f1"
                 ),
-                PvPKitsItemFactory.potion(
+                CustomItemStack.potion(
                         PotionType.INSTANT_HEAL, PotionEffectType.HEAL, 0, 1,
                         true, (short) 16421, "§dInstant health §c2"
                 )

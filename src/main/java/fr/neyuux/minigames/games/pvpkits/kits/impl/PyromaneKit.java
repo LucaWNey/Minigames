@@ -6,7 +6,6 @@ import fr.neyuux.minigames.games.pvpkits.PvPKitsArenaManager;
 import fr.neyuux.minigames.games.pvpkits.PvPKitsGame;
 import fr.neyuux.minigames.games.pvpkits.enums.CSState;
 import fr.neyuux.minigames.games.pvpkits.inventories.CSChoiceInv;
-import fr.neyuux.minigames.games.pvpkits.items.PvPKitsItemFactory;
 import fr.neyuux.minigames.games.pvpkits.kits.Kit;
 import fr.neyuux.minigames.games.pvpkits.kits.KitType;
 import fr.neyuux.minigames.items.CustomItemStack;
@@ -67,22 +66,22 @@ public class PyromaneKit extends Kit {
     @Override
     public void equip(Player player) {
         PlayerInventory inv = player.getInventory();
-        inv.setHelmet(PvPKitsItemFactory.armor(
+        inv.setHelmet(CustomItemStack.armor(
                 Material.CHAINMAIL_HELMET, "§2Casque " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_FIRE, 2,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 1
         ));
-        inv.setChestplate(PvPKitsItemFactory.armor(
+        inv.setChestplate(CustomItemStack.armor(
                 Material.CHAINMAIL_CHESTPLATE, "§1Plastron " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 2,
                 Enchantment.PROTECTION_FIRE, 2
         ));
-        inv.setLeggings(PvPKitsItemFactory.armor(
+        inv.setLeggings(CustomItemStack.armor(
                 Material.CHAINMAIL_LEGGINGS, "§bPantalon " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 4,
                 Enchantment.PROTECTION_FIRE, 3
         ));
-        inv.setBoots(PvPKitsItemFactory.armor(
+        inv.setBoots(CustomItemStack.armor(
                 Material.CHAINMAIL_BOOTS, "§aBottes " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 4,
                 Enchantment.PROTECTION_FIRE, 4,
@@ -90,22 +89,22 @@ public class PyromaneKit extends Kit {
         ));
 
         inv.addItem(
-                PvPKitsItemFactory.item(
+                CustomItemStack.item(
                         Material.STONE_SWORD, 1, (short) 0,
                         "§4Épée " + getType().getDisplayName(), null, false,
                         Enchantment.FIRE_ASPECT, 1,
                         Enchantment.DAMAGE_ALL, 2
                 ),
-                PvPKitsItemFactory.item(
+                CustomItemStack.item(
                         Material.BOW, 1, (short) 0,
                         "§cArc " + getType().getDisplayName(), null, false,
                         Enchantment.ARROW_FIRE, 1
                 ),
-                PvPKitsItemFactory.item(
+                CustomItemStack.item(
                         Material.FLINT_AND_STEEL, 1, (short) 0,
                         "§6Briquet " + getType().getDisplayName(), null, false
                 ),
-                PvPKitsItemFactory.item(Material.ARROW, 16, (short) 0, null, null, false)
+                CustomItemStack.item(Material.ARROW, 16, (short) 0, null, null, false)
         );
     }
 

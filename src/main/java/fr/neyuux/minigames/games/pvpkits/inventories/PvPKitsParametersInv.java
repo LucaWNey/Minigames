@@ -48,8 +48,7 @@ public class PvPKitsParametersInv implements InventoryProvider {
                 .setDisplayName("§4§lForce : §e" + (int) Math.round(cfg.getStrengthPercentage()) + "%")
                 .setLore(
                         "§7Bonus par niveau (Force I).",
-                        "§7Vanilla 1.8 = §f130%§7.",
-                        "§7Appliqué en direct via NMS."
+                        "§7Vanilla 1.8 = §f130%§7."
                 ).build()));
 
         contents.set(1, 5, ClickableItem.of(new CustomItemStack(Material.STAINED_GLASS_PANE, 1, (byte) 5)

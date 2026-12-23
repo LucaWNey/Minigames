@@ -4,7 +4,7 @@ import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.games.pvpkits.PKPlayer;
 import fr.neyuux.minigames.games.pvpkits.PKTeam;
 import fr.neyuux.minigames.games.pvpkits.PvPKitsGame;
-import fr.neyuux.minigames.games.pvpkits.items.PvPKitsItemFactory;
+import fr.neyuux.minigames.items.CustomItemStack;
 import fr.neyuux.minigames.games.pvpkits.kits.Kit;
 import fr.neyuux.minigames.games.pvpkits.kits.KitType;
 import fr.neyuux.minigames.utils.NMSUtils;
@@ -57,40 +57,40 @@ public class ToadKit extends Kit {
         PlayerInventory inv = player.getInventory();
         Color toadGreen = Color.fromBGR(0x335625);
 
-        inv.setHelmet(PvPKitsItemFactory.armor(
+        inv.setHelmet(CustomItemStack.armor(
                 Material.LEATHER_HELMET, "§2Casque " + getType().getDisplayName(), toadGreen,
                 Enchantment.DURABILITY, 1,
                 Enchantment.THORNS, 6,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 6
         ));
-        inv.setChestplate(PvPKitsItemFactory.armor(
+        inv.setChestplate(CustomItemStack.armor(
                 Material.IRON_CHESTPLATE, "§1Plastron " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 2
         ));
-        inv.setLeggings(PvPKitsItemFactory.armor(
+        inv.setLeggings(CustomItemStack.armor(
                 Material.IRON_LEGGINGS, "§bPantalon " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 2
         ));
-        inv.setBoots(PvPKitsItemFactory.armor(
+        inv.setBoots(CustomItemStack.armor(
                 Material.IRON_BOOTS, "§aBottes " + getType().getDisplayName(), null,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 2
         ));
 
         inv.addItem(
-                PvPKitsItemFactory.item(
+                CustomItemStack.item(
                         Material.DIAMOND_SWORD, 1, (short) 0,
                         "§4Épée " + getType().getDisplayName(), null, false,
                         Enchantment.DAMAGE_ALL, 1
                 ),
-                PvPKitsItemFactory.potion(
+                CustomItemStack.potion(
                         PotionType.POISON, PotionEffectType.POISON, 20 * 33, 0,
                         true, (short) 0, "§2Poison §833s"
                 ),
-                PvPKitsItemFactory.potion(
+                CustomItemStack.potion(
                         PotionType.WEAKNESS, PotionEffectType.WITHER, 20 * 20, 0,
                         true, (short) 0, "§8Wither §820s"
                 ),
-                PvPKitsItemFactory.armor(
+                CustomItemStack.armor(
                         Material.LEATHER_HELMET, "§2Casque " + getType().getDisplayName(), toadGreen,
                         Enchantment.DURABILITY, 1,
                         Enchantment.THORNS, 6,
@@ -216,7 +216,7 @@ public class ToadKit extends Kit {
                         new PotionEffect(PotionEffectType.WITHER, WITHER_LINGER_TICKS, 1, true, true),
                         true
                 );
-                target.recordAttributedHit(owner.getPlayerUuid(), "nuage toxique");
+                target.recordDamager(owner.getPlayerUuid(), "nuage toxique");
 
                 Long lastNotify = lastCloudNotifyMs.get(target.getPlayerUuid());
                 if (lastNotify == null || now - lastNotify > HIT_NOTIFY_COOLDOWN_MS) {

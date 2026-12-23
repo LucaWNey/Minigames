@@ -4,7 +4,7 @@ import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.games.pvpkits.PKPlayer;
 import fr.neyuux.minigames.games.pvpkits.PvPKitsGame;
 import fr.neyuux.minigames.games.pvpkits.inventories.LGStuffSelectorInv;
-import fr.neyuux.minigames.games.pvpkits.items.PvPKitsItemFactory;
+import fr.neyuux.minigames.items.CustomItemStack;
 import fr.neyuux.minigames.games.pvpkits.kits.Kit;
 import fr.neyuux.minigames.games.pvpkits.kits.KitType;
 import fr.neyuux.minigames.utils.NMSUtils;
@@ -91,24 +91,24 @@ public class LoupGarouKit extends Kit {
         PlayerInventory inv = player.getInventory();
         String label = getType().getDisplayName();
         if (choice == StuffChoice.CHIEN) {
-            inv.setHelmet(PvPKitsItemFactory.armor(Material.IRON_HELMET, "§2Casque " + label, null, Enchantment.PROTECTION_ENVIRONMENTAL, 2));
-            inv.setChestplate(PvPKitsItemFactory.armor(Material.DIAMOND_CHESTPLATE, "§1Plastron " + label, null, Enchantment.PROTECTION_ENVIRONMENTAL, 1));
-            inv.setLeggings(PvPKitsItemFactory.armor(Material.IRON_LEGGINGS, "§bPantalon " + label, null, Enchantment.PROTECTION_ENVIRONMENTAL, 2));
-            inv.setBoots(PvPKitsItemFactory.armor(Material.DIAMOND_BOOTS, "§aBottes " + label, null, Enchantment.PROTECTION_ENVIRONMENTAL, 1));
+            inv.setHelmet(CustomItemStack.armor(Material.IRON_HELMET, "§2Casque " + label, null, Enchantment.PROTECTION_ENVIRONMENTAL, 2));
+            inv.setChestplate(CustomItemStack.armor(Material.DIAMOND_CHESTPLATE, "§1Plastron " + label, null, Enchantment.PROTECTION_ENVIRONMENTAL, 1));
+            inv.setLeggings(CustomItemStack.armor(Material.IRON_LEGGINGS, "§bPantalon " + label, null, Enchantment.PROTECTION_ENVIRONMENTAL, 2));
+            inv.setBoots(CustomItemStack.armor(Material.DIAMOND_BOOTS, "§aBottes " + label, null, Enchantment.PROTECTION_ENVIRONMENTAL, 1));
             inv.addItem(
-                    PvPKitsItemFactory.item(Material.IRON_SWORD, 1, (short) 0, "§4Épée " + label, null, false),
-                    PvPKitsItemFactory.item(Material.GOLDEN_APPLE, 3, (short) 0, "§e§lG§eolden §e§lA§epple", null, false),
-                    PvPKitsItemFactory.potion(PotionType.FIRE_RESISTANCE, PotionEffectType.DAMAGE_RESISTANCE, 20 * 20, 0, false, (short) 0, "§7Résistance §820s")
+                    CustomItemStack.item(Material.IRON_SWORD, 1, (short) 0, "§4Épée " + label, null, false),
+                    CustomItemStack.item(Material.GOLDEN_APPLE, 3, (short) 0, "§e§lG§eolden §e§lA§epple", null, false),
+                    CustomItemStack.potion(PotionType.FIRE_RESISTANCE, PotionEffectType.DAMAGE_RESISTANCE, 20 * 20, 0, false, (short) 0, "§7Résistance §820s")
             );
         } else {
-            inv.setHelmet(PvPKitsItemFactory.armor(Material.IRON_HELMET, "§2Casque " + label, null, Enchantment.PROTECTION_ENVIRONMENTAL, 1));
-            inv.setChestplate(PvPKitsItemFactory.armor(Material.DIAMOND_CHESTPLATE, "§1Plastron " + label, null, Enchantment.PROTECTION_ENVIRONMENTAL, 1));
-            inv.setLeggings(PvPKitsItemFactory.armor(Material.IRON_LEGGINGS, "§bPantalon " + label, null, Enchantment.PROTECTION_ENVIRONMENTAL, 1));
-            inv.setBoots(PvPKitsItemFactory.armor(Material.IRON_BOOTS, "§aBottes " + label, null));
+            inv.setHelmet(CustomItemStack.armor(Material.IRON_HELMET, "§2Casque " + label, null, Enchantment.PROTECTION_ENVIRONMENTAL, 1));
+            inv.setChestplate(CustomItemStack.armor(Material.DIAMOND_CHESTPLATE, "§1Plastron " + label, null, Enchantment.PROTECTION_ENVIRONMENTAL, 1));
+            inv.setLeggings(CustomItemStack.armor(Material.IRON_LEGGINGS, "§bPantalon " + label, null, Enchantment.PROTECTION_ENVIRONMENTAL, 1));
+            inv.setBoots(CustomItemStack.armor(Material.IRON_BOOTS, "§aBottes " + label, null));
             inv.addItem(
-                    PvPKitsItemFactory.item(Material.DIAMOND_SWORD, 1, (short) 0, "§4Épée " + label, null, false, Enchantment.DAMAGE_ALL, 1),
-                    PvPKitsItemFactory.item(Material.GOLDEN_APPLE, 2, (short) 0, "§e§lG§eolden §e§lA§epple", null, false),
-                    PvPKitsItemFactory.potion(PotionType.STRENGTH, PotionEffectType.INCREASE_DAMAGE, 20 * 30, 0, false, (short) 0, "§4Force §830s")
+                    CustomItemStack.item(Material.DIAMOND_SWORD, 1, (short) 0, "§4Épée " + label, null, false, Enchantment.DAMAGE_ALL, 1),
+                    CustomItemStack.item(Material.GOLDEN_APPLE, 2, (short) 0, "§e§lG§eolden §e§lA§epple", null, false),
+                    CustomItemStack.potion(PotionType.STRENGTH, PotionEffectType.INCREASE_DAMAGE, 20 * 30, 0, false, (short) 0, "§4Force §830s")
             );
         }
     }

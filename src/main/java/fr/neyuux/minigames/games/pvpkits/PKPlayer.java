@@ -23,8 +23,6 @@ import java.util.UUID;
 @Setter
 public class PKPlayer extends GamePlayer {
 
-    private static final long LAST_HIT_TIMEOUT_MS = 10_000L;
-
     private LobbyStep lobbyStep = LobbyStep.SPAWN;
     @Nullable
     private KitType previewedKit;
@@ -41,13 +39,6 @@ public class PKPlayer extends GamePlayer {
     private int deaths = 0;
     private double damageDealt = 0.0;
     private int csUses = 0;
-
-    // Attribution fine des kills environnementaux / entités / Nuage Toxique
-    @Nullable
-    private UUID lastAttributedKillerUuid;
-    @Nullable
-    private String lastHitContext;
-    private long lastHitTimestampMs = 0L;
 
     public PKPlayer(Player player) {
         super(player);
@@ -89,35 +80,6 @@ public class PKPlayer extends GamePlayer {
 
     public void addCsUse() {
         this.csUses++;
-    }
-
-    public void recordAttributedHit(@Nullable UUID killerUuid, @Nullable String context) {
-        if (killerUuid == null || killerUuid.equals(this.getPlayerUuid())) return;
-        this.recordDamager(killerUuid);
-        this.lastAttributedKillerUuid = killerUuid;
-        this.lastHitContext = context;
-        this.lastHitTimestampMs = System.currentTimeMillis();
-    }
-
-    @Nullable
-    public UUID getRecentAttributedKillerUuid() {
-        if (this.lastAttributedKillerUuid == null) return null;
-        if (System.currentTimeMillis() - this.lastHitTimestampMs > LAST_HIT_TIMEOUT_MS) {
-            return null;
-        }
-        return this.lastAttributedKillerUuid;
-    }
-
-    @Nullable
-    public String getRecentHitContext() {
-        if (getRecentAttributedKillerUuid() == null) return null;
-        return this.lastHitContext;
-    }
-
-    public void clearAttributedHit() {
-        this.lastAttributedKillerUuid = null;
-        this.lastHitContext = null;
-        this.lastHitTimestampMs = 0L;
     }
 
     public void setCSState(CSState newState) {
@@ -163,7 +125,6 @@ public class PKPlayer extends GamePlayer {
         this.deaths = 0;
         this.damageDealt = 0.0;
         this.csUses = 0;
-        this.clearAttributedHit();
         this.clearDamagers();
 
         Player player = this.getPlayer();

@@ -74,4 +74,12 @@ class PvPKitsMechanicsTest {
         assertNotNull(CSState.WAITING.getScoreboardLine());
         assertNotNull(CSState.USED.getScoreboardLine());
     }
+
+    @Test
+    void lastSurvivingEnemyBlocksInfection() {
+        assertTrue(PvPKitsGame.isLastSurvivingEnemy(2, 1));
+        assertFalse(PvPKitsGame.isLastSurvivingEnemy(2, 2));
+        assertFalse(PvPKitsGame.isLastSurvivingEnemy(3, 1));
+        assertFalse(PvPKitsGame.isLastSurvivingEnemy(3, 2));
+    }
 }
