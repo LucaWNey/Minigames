@@ -33,7 +33,6 @@ public class MatchRepository {
         try (Connection conn = db.getConnection()) {
             boolean previousAutoCommit = conn.getAutoCommit();
             conn.setAutoCommit(false);
-            boolean committed = false;
 
             try {
                 long matchId;

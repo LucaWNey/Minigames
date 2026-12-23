@@ -106,7 +106,7 @@ public class DSimDeckSubCommand extends DiamantsSubCommand {
                 Pcg64Random random = new Pcg64Random(SecureRandomSeedGenerator.DEFAULT_INSTANCE);
                 DiamantsSimulationResult result = DiamantsDeckSimulator.simulate(snapshot, totalIterations, random);
 
-                DiamantsSimulationStorage storage = plugin.getDiamantsSimulationStorage();
+                DiamantsSimulationStorage storage = this.getDiamants().getDiamantsSimulationStorage();
                 boolean cacheSaved = storage != null && storage.saveToCache(result);
                 boolean lastSaved = shouldWriteLast && storage != null && storage.saveLastSimulation(result);
 

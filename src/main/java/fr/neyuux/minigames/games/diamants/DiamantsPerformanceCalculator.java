@@ -20,7 +20,7 @@ import java.util.logging.Logger;
 
 public class DiamantsPerformanceCalculator implements PerformanceCalculator {
 
-    private static final double DEFAULT_STD_EXPECTED = 14.87;
+    private static final double DEFAULT_STD_EXPECTED = 14.87; //D'après une simulation MonteCarlo de 900 000 parties avec un deck de base et un nombre de joueurs de référence
     private static final String CONFIG_FILE_NAME = "config.yml";
 
 
@@ -28,7 +28,6 @@ public class DiamantsPerformanceCalculator implements PerformanceCalculator {
     private final DiamantsSimulationStorage simStorage;
 
     private final double diamondsBonusWeight;
-    private double stdExpected = DEFAULT_STD_EXPECTED;
 
     public DiamantsPerformanceCalculator(DiamantsSimulationStorage simStorage) {
         this.simStorage = simStorage;
@@ -37,7 +36,7 @@ public class DiamantsPerformanceCalculator implements PerformanceCalculator {
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(configFile);
 
         if (!yaml.contains("weight_diamants_bonus_perf")) {
-            yaml.set("weight_diamants_bonus_perf", 0.55);
+            yaml.set("weight_diamants_bonus_perf", 0.055);
             try {
                 yaml.save(configFile);
             } catch (IOException e) {
@@ -45,7 +44,7 @@ public class DiamantsPerformanceCalculator implements PerformanceCalculator {
             }
         }
 
-        this.diamondsBonusWeight = yaml.getDouble("weight_diamants_bonus_perf", 0.55);
+        this.diamondsBonusWeight = yaml.getDouble("weight_diamants_bonus_perf", 0.055);
     }
 
 
@@ -53,7 +52,7 @@ public class DiamantsPerformanceCalculator implements PerformanceCalculator {
     public Map<UUID, Double> calculate(MatchRecord record, Map<UUID, EloRating> currentRatings, EloConfig config) {
         Map<UUID, Double> perfs = base.calculate(record, currentRatings, config);
         Map<UUID, Integer> diamondsPerPlayer = new HashMap<>();
-        this.stdExpected = this.computeStdExpected(record);
+        double stdExpected = this.computeStdExpected(record);
 
         for (Map.Entry<UUID, Map<String, Object>> entry : record.getPlayerStats().entrySet()) {
             Object obj  = entry.getValue().get("chest_diamonds");
@@ -62,20 +61,20 @@ public class DiamantsPerformanceCalculator implements PerformanceCalculator {
                 diamondsPerPlayer.put(entry.getKey(), ((Number)obj).intValue());
         }
 
-        Map<UUID, Double> bonusPerPlayer = this.calculateDiamantsBonuses(diamondsPerPlayer);
+        Map<UUID, Double> bonusPerPlayer = this.calculateDiamantsBonuses(diamondsPerPlayer, stdExpected);
 
         perfs.replaceAll((uuid, perf) -> clamp(perf + this.diamondsBonusWeight * bonusPerPlayer.get(uuid), -1.0, 1.0));
         return perfs;
     }
 
-    private Map<UUID, Double> calculateDiamantsBonuses(Map<UUID, Integer> diamondsPerPlayer) {
+    private Map<UUID, Double> calculateDiamantsBonuses(Map<UUID, Integer> diamondsPerPlayer, double stdExpected) {
         Map<UUID, Double> bonusPerPlayer = new HashMap<>();
 
         double meanDiamonds = diamondsPerPlayer.values().stream().mapToInt(Integer::intValue).average().getAsDouble();
 
         for (UUID uuid : diamondsPerPlayer.keySet()) {
 
-            double bonus = clamp((diamondsPerPlayer.get(uuid) - meanDiamonds) / this.stdExpected, -2.0, 2.0);
+            double bonus = clamp((diamondsPerPlayer.get(uuid) - meanDiamonds) / stdExpected, -2.0, 2.0);
 
             bonusPerPlayer.put(uuid, bonus);
         }
