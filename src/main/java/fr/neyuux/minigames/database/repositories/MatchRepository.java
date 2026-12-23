@@ -6,11 +6,7 @@ import lombok.Getter;
 
 import javax.annotation.Nullable;
 import java.sql.*;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 
 public class MatchRepository {
 
@@ -93,15 +89,12 @@ public class MatchRepository {
                 }
 
                 conn.commit();
-                committed = true;
                 return matchId;
             } catch (Throwable e) {
-                if (!committed) {
-                    try {
-                        conn.rollback();
-                    } catch (SQLException re) {
-                        e.addSuppressed(re);
-                    }
+                try {
+                    conn.rollback();
+                } catch (SQLException re) {
+                    e.addSuppressed(re);
                 }
                 if (e instanceof SQLException) throw (SQLException) e;
                 if (e instanceof RuntimeException) throw (RuntimeException) e;

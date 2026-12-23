@@ -6,7 +6,6 @@ import fr.neyuux.minigames.commands.builder.MGCommand;
 import fr.neyuux.minigames.commands.builder.MGSubCommand;
 import fr.neyuux.minigames.enums.GameState;
 import lombok.NonNull;
-import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 public class SpawnSubCommand extends MGSubCommand {

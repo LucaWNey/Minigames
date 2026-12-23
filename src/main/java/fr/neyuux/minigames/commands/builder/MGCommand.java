@@ -5,22 +5,18 @@ import fr.neyuux.minigames.Plugin;
 import lombok.Getter;
 import lombok.NonNull;
 import org.bukkit.Bukkit;
-import org.bukkit.command.Command;
-import org.bukkit.command.CommandMap;
-import org.bukkit.command.CommandSender;
-import org.bukkit.command.TabExecutor;
+import org.bukkit.command.*;
 import org.bukkit.entity.Player;
 
 import javax.annotation.Nullable;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
-import java.lang.reflect.Field;
 import java.util.logging.Level;
-import org.bukkit.command.SimpleCommandMap;
-import java.util.Map;
+import java.util.stream.Collectors;
 
 public abstract class MGCommand implements TabExecutor {
 

@@ -5,6 +5,7 @@ import fr.neyuux.minigames.GamePlayer;
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.commands.builder.MGCommand;
 import fr.neyuux.minigames.commands.builder.MGSubCommand;
+import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.items.CustomItemStack;
 import fr.neyuux.minigames.items.OpComparatorItem;
 import lombok.NonNull;
@@ -16,7 +17,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import fr.neyuux.minigames.enums.GameState;
 
 public class OpSubCommand extends MGSubCommand {
 

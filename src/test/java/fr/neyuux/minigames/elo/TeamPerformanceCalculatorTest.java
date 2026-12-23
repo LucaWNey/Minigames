@@ -1,6 +1,8 @@
 package fr.neyuux.minigames.elo;
 
 import fr.neyuux.minigames.Games;
+import fr.neyuux.minigames.elo.performance_calculator.PerformanceCalculator;
+import fr.neyuux.minigames.elo.performance_calculator.TeamPerformanceCalculator;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;

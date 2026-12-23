@@ -1,13 +1,15 @@
 package fr.neyuux.minigames.games.diamants;
 
 import fr.minuskube.inv.SmartInventory;
-import fr.neyuux.minigames.GameClass;
-import fr.neyuux.minigames.GameListener;
-import fr.neyuux.minigames.GamePlayer;
-import fr.neyuux.minigames.Games;
+import fr.neyuux.minigames.*;
 import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.games.diamants.cards.DangerCard;
+import fr.neyuux.minigames.games.diamants.config.DiamantsConfiguration;
+import fr.neyuux.minigames.games.diamants.gamecycle.DiamantsGame;
+import fr.neyuux.minigames.games.diamants.gamecycle.Expedition;
 import fr.neyuux.minigames.games.diamants.inventories.DiamantsConfigInv;
+import fr.neyuux.minigames.games.diamants.simulation.DiamantsSimulationStorage;
+import fr.neyuux.minigames.games.diamants.traps.DTrapManager;
 import fr.neyuux.minigames.interfaces.Teams;
 import fr.neyuux.minigames.teams.GameTeam;
 import fr.neyuux.minigames.teams.GameTeamColor;
@@ -20,7 +22,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
-import fr.neyuux.minigames.games.diamants.traps.DTrapManager;
 
 @Getter
 public class Diamants extends GameClass implements Teams {
@@ -30,6 +31,8 @@ public class Diamants extends GameClass implements Teams {
     private DiamantsGame currentGame;
     private final DTrapManager debugTrapManager =
             new DTrapManager();
+
+    private DiamantsSimulationStorage diamantsSimulationStorage;
 
     @Override
     public Games getGameEnum() {
@@ -58,6 +61,11 @@ public class Diamants extends GameClass implements Teams {
 
     @Override
     public void onEnable() {
+        Plugin plugin = Plugin.getInstance();
+        this.diamantsSimulationStorage = new DiamantsSimulationStorage(
+                plugin.getGameDataFolder(Games.DIAMANTS),
+                plugin.getLogger()
+        );
     }
 
     @Override

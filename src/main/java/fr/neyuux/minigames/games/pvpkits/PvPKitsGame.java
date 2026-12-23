@@ -9,9 +9,9 @@ import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.games.pvpkits.enums.CSState;
 import fr.neyuux.minigames.games.pvpkits.enums.GamePhase;
 import fr.neyuux.minigames.games.pvpkits.kits.Kit;
+import fr.neyuux.minigames.games.pvpkits.kits.impl.AllahuAkbarKit;
 import fr.neyuux.minigames.games.pvpkits.kits.impl.LoupGarouKit;
 import fr.neyuux.minigames.games.pvpkits.kits.impl.MacronKit;
-import fr.neyuux.minigames.games.pvpkits.kits.impl.AllahuAkbarKit;
 import fr.neyuux.minigames.tasks.WaitTask;
 import fr.neyuux.minigames.utils.NMSUtils;
 import fr.neyuux.minigames.utils.Title;
@@ -30,15 +30,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 import javax.annotation.Nullable;
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.Date;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.TimeZone;
-import java.util.UUID;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Getter

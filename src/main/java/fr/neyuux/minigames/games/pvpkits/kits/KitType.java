@@ -2,16 +2,7 @@ package fr.neyuux.minigames.games.pvpkits.kits;
 
 import fr.neyuux.minigames.games.pvpkits.PKPlayer;
 import fr.neyuux.minigames.games.pvpkits.PvPKitsGame;
-import fr.neyuux.minigames.games.pvpkits.kits.impl.AllahuAkbarKit;
-import fr.neyuux.minigames.games.pvpkits.kits.impl.BiscuitKit;
-import fr.neyuux.minigames.games.pvpkits.kits.impl.HealerKit;
-import fr.neyuux.minigames.games.pvpkits.kits.impl.LoupGarouKit;
-import fr.neyuux.minigames.games.pvpkits.kits.impl.MacronKit;
-import fr.neyuux.minigames.games.pvpkits.kits.impl.MilitaireKit;
-import fr.neyuux.minigames.games.pvpkits.kits.impl.PyromaneKit;
-import fr.neyuux.minigames.games.pvpkits.kits.impl.SorciereKit;
-import fr.neyuux.minigames.games.pvpkits.kits.impl.ToadKit;
-import fr.neyuux.minigames.games.pvpkits.kits.impl.XRayeurKit;
+import fr.neyuux.minigames.games.pvpkits.kits.impl.*;
 import lombok.Getter;
 import org.bukkit.Material;
 

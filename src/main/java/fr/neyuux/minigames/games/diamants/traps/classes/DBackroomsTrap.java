@@ -2,16 +2,12 @@ package fr.neyuux.minigames.games.diamants.traps.classes;
 
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.games.diamants.DPlayer;
-import fr.neyuux.minigames.games.diamants.Expedition;
+import fr.neyuux.minigames.games.diamants.gamecycle.Expedition;
 import fr.neyuux.minigames.games.diamants.rooms.DRoom;
 import fr.neyuux.minigames.games.diamants.traps.DAbstractFatalTrap;
 import fr.neyuux.minigames.utils.LocationUtils;
 import fr.neyuux.minigames.utils.PacketEnderman;
-import org.bukkit.Bukkit;
-import org.bukkit.EntityEffect;
-import org.bukkit.GameMode;
-import org.bukkit.Location;
-import org.bukkit.Sound;
+import org.bukkit.*;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;

@@ -7,8 +7,8 @@ import lombok.Getter;
 import org.bukkit.Bukkit;
 
 import java.util.ArrayList;
-import java.util.List;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 @Getter

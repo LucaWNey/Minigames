@@ -4,6 +4,8 @@ import fr.neyuux.minigames.games.diamants.cards.Card;
 import fr.neyuux.minigames.games.diamants.cards.DangerCard;
 import fr.neyuux.minigames.games.diamants.cards.DiamondsCard;
 import fr.neyuux.minigames.games.diamants.cards.TreasureCard;
+import fr.neyuux.minigames.games.diamants.config.Deck;
+import fr.neyuux.minigames.games.diamants.config.DiamantsConfiguration;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

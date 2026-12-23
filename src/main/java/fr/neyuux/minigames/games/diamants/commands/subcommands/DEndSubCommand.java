@@ -2,11 +2,11 @@ package fr.neyuux.minigames.games.diamants.commands.subcommands;
 
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.commands.builder.MGCommand;
-import fr.neyuux.minigames.games.diamants.DiamantsGame;
+import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.games.diamants.commands.builder.DiamantsSubCommand;
+import fr.neyuux.minigames.games.diamants.gamecycle.DiamantsGame;
 import lombok.NonNull;
 import org.bukkit.entity.Player;
-import fr.neyuux.minigames.enums.GameState;
 
 public class DEndSubCommand extends DiamantsSubCommand {
 

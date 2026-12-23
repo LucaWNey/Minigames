@@ -3,8 +3,9 @@ package fr.neyuux.minigames.utils;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
-import java.util.function.Consumer;
+
 import java.util.Objects;
+import java.util.function.Consumer;
 
 public class Zone {
 

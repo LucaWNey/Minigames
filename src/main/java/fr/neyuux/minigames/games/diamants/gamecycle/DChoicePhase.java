@@ -1,7 +1,9 @@
-package fr.neyuux.minigames.games.diamants;
+package fr.neyuux.minigames.games.diamants.gamecycle;
 
 import fr.neyuux.minigames.ActionBarManager;
 import fr.neyuux.minigames.Plugin;
+import fr.neyuux.minigames.games.diamants.DPlayer;
+import fr.neyuux.minigames.games.diamants.Diamants;
 import fr.neyuux.minigames.items.CustomItemStack;
 import fr.neyuux.minigames.tasks.WaitTask;
 import fr.neyuux.minigames.utils.HeldItemHider;

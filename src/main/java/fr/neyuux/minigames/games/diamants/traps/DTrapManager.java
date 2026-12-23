@@ -1,8 +1,8 @@
 package fr.neyuux.minigames.games.diamants.traps;
 
 import fr.neyuux.minigames.games.diamants.DPlayer;
-import fr.neyuux.minigames.games.diamants.Expedition;
 import fr.neyuux.minigames.games.diamants.cards.DangerCard;
+import fr.neyuux.minigames.games.diamants.gamecycle.Expedition;
 import fr.neyuux.minigames.games.diamants.rooms.DRoom;
 import fr.neyuux.minigames.games.diamants.traps.classes.*;
 import lombok.Getter;

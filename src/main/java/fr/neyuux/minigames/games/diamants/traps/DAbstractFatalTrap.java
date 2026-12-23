@@ -1,6 +1,5 @@
 package fr.neyuux.minigames.games.diamants.traps;
 
-import fr.neyuux.minigames.games.diamants.DPlayer;
 import fr.neyuux.minigames.games.diamants.rooms.DRoom;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;

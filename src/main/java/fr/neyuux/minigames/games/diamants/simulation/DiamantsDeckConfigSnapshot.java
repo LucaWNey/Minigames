@@ -1,21 +1,16 @@
 package fr.neyuux.minigames.games.diamants.simulation;
 
-import fr.neyuux.minigames.games.diamants.DiamantsConfiguration;
 import fr.neyuux.minigames.games.diamants.cards.Card;
 import fr.neyuux.minigames.games.diamants.cards.DangerCard;
 import fr.neyuux.minigames.games.diamants.cards.DiamondsCard;
 import fr.neyuux.minigames.games.diamants.cards.TreasureCard;
+import fr.neyuux.minigames.games.diamants.config.DiamantsConfiguration;
 import lombok.Getter;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Getter
 public class DiamantsDeckConfigSnapshot {

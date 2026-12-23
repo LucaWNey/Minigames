@@ -4,6 +4,8 @@ import fr.neyuux.minigames.GameListener;
 import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.enums.GameState;
+import fr.neyuux.minigames.games.diamants.gamecycle.DiamantsGame;
+import fr.neyuux.minigames.games.diamants.gamecycle.Expedition;
 import fr.neyuux.minigames.games.diamants.rooms.DRoom;
 import fr.neyuux.minigames.games.diamants.traps.classes.DDerzekTrap;
 import fr.neyuux.minigames.listeners.GlobalListener;

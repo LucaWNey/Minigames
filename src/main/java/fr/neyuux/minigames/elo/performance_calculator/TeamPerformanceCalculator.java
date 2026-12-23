@@ -1,10 +1,11 @@
-package fr.neyuux.minigames.elo;
+package fr.neyuux.minigames.elo.performance_calculator;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import fr.neyuux.minigames.elo.EloCalculator;
+import fr.neyuux.minigames.elo.EloConfig;
+import fr.neyuux.minigames.elo.EloRating;
+import fr.neyuux.minigames.elo.MatchRecord;
+
+import java.util.*;
 
 /**
  * Calculateur de performance par équipes : comparaison équipe contre équipe à partir du MMR moyen
@@ -117,7 +118,7 @@ public class TeamPerformanceCalculator implements PerformanceCalculator {
         return handicap * (Math.log((double) sizeB / (double) sizeA) / LOG_2);
     }
 
-    static String resolveTeamKey(UUID uuid, Map<UUID, String> teamIds) {
+    public static String resolveTeamKey(UUID uuid, Map<UUID, String> teamIds) {
         if (teamIds != null) {
             String teamId = teamIds.get(uuid);
             if (teamId != null && !teamId.isEmpty()) {

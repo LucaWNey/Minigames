@@ -5,9 +5,8 @@ import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.GamePlayer;
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.enums.GameState;
-import fr.neyuux.minigames.interfaces.Teams;
-import fr.neyuux.minigames.teams.GameTeam;
 import fr.neyuux.minigames.utils.HeldItemHider;
+import fr.neyuux.minigames.utils.PacketEnderman;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Entity;
@@ -29,7 +28,6 @@ import org.bukkit.projectiles.ProjectileSource;
 
 import javax.annotation.Nullable;
 import java.util.Optional;
-import fr.neyuux.minigames.utils.PacketEnderman;
 
 public class GlobalListener extends GameListener {
 

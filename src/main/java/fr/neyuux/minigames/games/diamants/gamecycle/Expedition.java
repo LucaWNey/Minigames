@@ -1,9 +1,10 @@
-package fr.neyuux.minigames.games.diamants;
+package fr.neyuux.minigames.games.diamants.gamecycle;
 
 import fr.neyuux.minigames.ActionBarManager;
 import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.GamePlayer;
 import fr.neyuux.minigames.Plugin;
+import fr.neyuux.minigames.games.diamants.DPlayer;
 import fr.neyuux.minigames.games.diamants.cards.Card;
 import fr.neyuux.minigames.games.diamants.cards.DangerCard;
 import fr.neyuux.minigames.games.diamants.cards.DiamondsCard;
@@ -27,7 +28,9 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
 import javax.annotation.Nullable;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 public class Expedition {

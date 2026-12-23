@@ -1,4 +1,4 @@
-package fr.neyuux.minigames.games.diamants;
+package fr.neyuux.minigames.games.diamants.gamecycle;
 
 import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.GamePlayer;
@@ -7,7 +7,11 @@ import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.elo.EloDelta;
 import fr.neyuux.minigames.elo.MatchRecord;
 import fr.neyuux.minigames.enums.GameState;
+import fr.neyuux.minigames.games.diamants.DPlayer;
+import fr.neyuux.minigames.games.diamants.Diamants;
+import fr.neyuux.minigames.games.diamants.DiamantsPerformanceCalculator;
 import fr.neyuux.minigames.games.diamants.cards.DangerCard;
+import fr.neyuux.minigames.games.diamants.config.Deck;
 import fr.neyuux.minigames.games.diamants.rooms.DRoomManager;
 import fr.neyuux.minigames.games.diamants.simulation.DiamantsDeckConfigSnapshot;
 import fr.neyuux.minigames.games.diamants.simulation.DiamantsSimulationStorage;
@@ -26,9 +30,9 @@ import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
+import javax.annotation.Nullable;
 import java.util.*;
 import java.util.stream.Collectors;
-import javax.annotation.Nullable;
 
 @Getter
 public class DiamantsGame {
@@ -258,8 +262,11 @@ public class DiamantsGame {
             uuidRanking.add(uuidGroup);
         }
 
+        @Nullable
+        DiamantsSimulationStorage simStorage = diamants.getDiamantsSimulationStorage();
         MatchRecord.Builder recordBuilder = MatchRecord.builder(Games.DIAMANTS, uuidRanking)
                 .ranked(true)
+                .performanceCalculator(new DiamantsPerformanceCalculator(simStorage))
                 .startedAt(this.matchStartedAtMs)
                 .endedAt(System.currentTimeMillis())
                 .meta("expeditions_played", this.currentExpeditionNumber)
@@ -275,7 +282,6 @@ public class DiamantsGame {
         ).getConfigKey();
         recordBuilder.meta("deck_config_key", deckConfigKey);
 
-        DiamantsSimulationStorage simStorage = Plugin.getInstance().getDiamantsSimulationStorage();
         if (simStorage != null) {
             DiamantsSimulationStorage.CachedEntry expected = simStorage.get(deckConfigKey);
             if (expected != null) {

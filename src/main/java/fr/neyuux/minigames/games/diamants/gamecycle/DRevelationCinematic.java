@@ -1,17 +1,14 @@
-package fr.neyuux.minigames.games.diamants;
+package fr.neyuux.minigames.games.diamants.gamecycle;
 
 import fr.neyuux.minigames.ActionBarManager;
 import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.Plugin;
+import fr.neyuux.minigames.games.diamants.DPlayer;
 import fr.neyuux.minigames.games.diamants.rooms.DRoom;
 import fr.neyuux.minigames.utils.NMSUtils;
 import fr.neyuux.minigames.utils.Title;
 import fr.neyuux.minigames.utils.Zone;
-import org.bukkit.Bukkit;
-import org.bukkit.GameMode;
-import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.Sound;
+import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;

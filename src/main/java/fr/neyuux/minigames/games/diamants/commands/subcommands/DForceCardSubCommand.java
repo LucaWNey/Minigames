@@ -2,12 +2,12 @@ package fr.neyuux.minigames.games.diamants.commands.subcommands;
 
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.commands.builder.MGCommand;
-import fr.neyuux.minigames.games.diamants.DiamantsGame;
 import fr.neyuux.minigames.games.diamants.cards.Card;
 import fr.neyuux.minigames.games.diamants.cards.DangerCard;
 import fr.neyuux.minigames.games.diamants.cards.DiamondsCard;
 import fr.neyuux.minigames.games.diamants.cards.TreasureCard;
 import fr.neyuux.minigames.games.diamants.commands.builder.DiamantsSubCommand;
+import fr.neyuux.minigames.games.diamants.gamecycle.DiamantsGame;
 import lombok.NonNull;
 import org.bukkit.entity.Player;
 

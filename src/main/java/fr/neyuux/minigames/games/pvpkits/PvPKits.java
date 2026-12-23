@@ -1,12 +1,7 @@
 package fr.neyuux.minigames.games.pvpkits;
 
 import fr.minuskube.inv.SmartInventory;
-import fr.neyuux.minigames.GameClass;
-import fr.neyuux.minigames.GameListener;
-import fr.neyuux.minigames.GameManager;
-import fr.neyuux.minigames.GamePlayer;
-import fr.neyuux.minigames.Games;
-import fr.neyuux.minigames.Plugin;
+import fr.neyuux.minigames.*;
 import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.games.pvpkits.enums.GamePhase;
 import fr.neyuux.minigames.games.pvpkits.enums.LobbyStep;
@@ -24,7 +19,6 @@ import fr.neyuux.minigames.items.OpComparatorItem;
 import fr.neyuux.minigames.teams.GameTeam;
 import fr.neyuux.minigames.teams.GameTeamColor;
 import fr.neyuux.minigames.teams.TeamManager;
-import fr.neyuux.minigames.utils.NMSUtils;
 import fr.neyuux.minigames.utils.PotionAttackDamageNerf;
 import fr.neyuux.minigames.utils.Title;
 import lombok.Getter;
@@ -34,13 +28,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.PlayerInventory;
 
 import javax.annotation.Nullable;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.EnumMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Getter

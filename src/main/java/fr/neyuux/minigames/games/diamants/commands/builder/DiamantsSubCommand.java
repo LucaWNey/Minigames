@@ -4,7 +4,7 @@ import fr.neyuux.minigames.GameClass;
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.commands.builder.MGSubCommand;
 import fr.neyuux.minigames.games.diamants.Diamants;
-import fr.neyuux.minigames.games.diamants.DiamantsGame;
+import fr.neyuux.minigames.games.diamants.gamecycle.DiamantsGame;
 import lombok.NonNull;
 import org.bukkit.entity.Player;
 

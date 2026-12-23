@@ -2,6 +2,9 @@ package fr.neyuux.minigames.elo;
 
 import com.google.gson.Gson;
 import fr.neyuux.minigames.Games;
+import fr.neyuux.minigames.elo.performance_calculator.FfaPerformanceCalculator;
+import fr.neyuux.minigames.elo.performance_calculator.PerformanceCalculator;
+import fr.neyuux.minigames.elo.performance_calculator.TeamPerformanceCalculator;
 import lombok.Getter;
 
 import javax.annotation.Nullable;

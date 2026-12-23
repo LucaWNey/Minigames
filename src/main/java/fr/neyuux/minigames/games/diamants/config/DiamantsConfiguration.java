@@ -1,4 +1,4 @@
-package fr.neyuux.minigames.games.diamants;
+package fr.neyuux.minigames.games.diamants.config;
 
 import fr.neyuux.minigames.games.diamants.cards.Card;
 import fr.neyuux.minigames.games.diamants.cards.DangerCard;

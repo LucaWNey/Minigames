@@ -1,4 +1,8 @@
-package fr.neyuux.minigames.elo;
+package fr.neyuux.minigames.elo.performance_calculator;
+
+import fr.neyuux.minigames.elo.EloConfig;
+import fr.neyuux.minigames.elo.EloRating;
+import fr.neyuux.minigames.elo.MatchRecord;
 
 import java.util.Map;
 import java.util.UUID;

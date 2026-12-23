@@ -6,7 +6,7 @@
 
     <groupId>fr.neyuux</groupId>
     <artifactId>Minigames</artifactId>
-    <version>DEV0.1</version>
+    <version>DEV0.3</version>
     <description>Plugin Mini-jeux de Neyuux</description>
 
     <properties>

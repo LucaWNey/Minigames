@@ -7,6 +7,7 @@ import fr.minuskube.inv.content.InventoryProvider;
 import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.GamePlayer;
 import fr.neyuux.minigames.Plugin;
+import fr.neyuux.minigames.enums.GameState;
 import fr.neyuux.minigames.items.CustomItemStack;
 import fr.neyuux.minigames.items.OpComparatorItem;
 import fr.neyuux.minigames.utils.InventoryUtils;
@@ -14,8 +15,6 @@ import org.bukkit.DyeColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
-import java.util.List;
-import fr.neyuux.minigames.enums.GameState;
 import java.util.Collection;
 
 public class ListPlayersInv implements InventoryProvider {

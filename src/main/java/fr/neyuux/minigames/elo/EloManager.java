@@ -6,18 +6,19 @@ import fr.neyuux.minigames.database.DatabaseManager;
 import fr.neyuux.minigames.database.repositories.MatchRepository;
 import fr.neyuux.minigames.database.repositories.PlayerRepository;
 import fr.neyuux.minigames.database.repositories.RatingRepository;
+import fr.neyuux.minigames.elo.performance_calculator.TeamPerformanceCalculator;
 import lombok.Getter;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 
+import javax.annotation.Nullable;
 import java.sql.SQLException;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import javax.annotation.Nullable;
 
 public class EloManager {
 

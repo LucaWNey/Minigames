@@ -1,6 +1,7 @@
-package fr.neyuux.minigames.games.diamants;
+package fr.neyuux.minigames.games.diamants.config;
 
 import fr.neyuux.minigames.Plugin;
+import fr.neyuux.minigames.games.diamants.Diamants;
 import fr.neyuux.minigames.games.diamants.cards.Card;
 
 import java.util.ArrayList;

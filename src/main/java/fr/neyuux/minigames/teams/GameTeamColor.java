@@ -2,6 +2,7 @@ package fr.neyuux.minigames.teams;
 
 import lombok.Getter;
 import org.bukkit.DyeColor;
+
 import java.util.Collection;
 import java.util.Collections;
 

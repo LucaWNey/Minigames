@@ -1,11 +1,14 @@
 package fr.neyuux.minigames.elo;
 
 import fr.neyuux.minigames.database.repositories.RatingRepository;
+import fr.neyuux.minigames.elo.performance_calculator.FfaPerformanceCalculator;
+import fr.neyuux.minigames.elo.performance_calculator.PerformanceCalculator;
+import fr.neyuux.minigames.elo.performance_calculator.TeamPerformanceCalculator;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
-import java.util.*;
 import javax.annotation.Nullable;
+import java.util.*;
 
 public class EloCalculator {
 

@@ -5,7 +5,7 @@ import fr.minuskube.inv.SmartInventory;
 import fr.minuskube.inv.content.InventoryContents;
 import fr.minuskube.inv.content.InventoryProvider;
 import fr.neyuux.minigames.games.diamants.Diamants;
-import fr.neyuux.minigames.games.diamants.DiamantsConfiguration;
+import fr.neyuux.minigames.games.diamants.config.DiamantsConfiguration;
 import fr.neyuux.minigames.items.CustomItemStack;
 import fr.neyuux.minigames.utils.InventoryUtils;
 import org.bukkit.DyeColor;

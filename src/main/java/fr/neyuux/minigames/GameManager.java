@@ -8,6 +8,7 @@ import fr.neyuux.minigames.tasks.WaitTask;
 import fr.neyuux.minigames.teams.GameTeam;
 import fr.neyuux.minigames.teams.GameTeamColor;
 import fr.neyuux.minigames.teams.TeamManager;
+import fr.neyuux.minigames.utils.HeldItemHider;
 import fr.neyuux.minigames.utils.PotionAttackDamageNerf;
 import fr.neyuux.minigames.utils.Title;
 import lombok.Getter;
@@ -23,9 +24,8 @@ import org.bukkit.potion.PotionEffectType;
 
 import javax.annotation.Nullable;
 import java.util.*;
-import java.util.stream.Collectors;
-import fr.neyuux.minigames.utils.HeldItemHider;
 import java.util.logging.Level;
+import java.util.stream.Collectors;
 
 @Getter
 public class GameManager {

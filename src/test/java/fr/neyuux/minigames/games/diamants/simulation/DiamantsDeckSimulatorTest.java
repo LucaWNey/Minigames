@@ -1,6 +1,6 @@
 package fr.neyuux.minigames.games.diamants.simulation;
 
-import fr.neyuux.minigames.games.diamants.DiamantsConfiguration;
+import fr.neyuux.minigames.games.diamants.config.DiamantsConfiguration;
 import fr.neyuux.minigames.games.diamants.cards.Card;
 import fr.neyuux.minigames.games.diamants.cards.DangerCard;
 import fr.neyuux.minigames.games.diamants.cards.DiamondsCard;

@@ -2,13 +2,13 @@ package fr.neyuux.minigames;
 
 import fr.neyuux.minigames.chat.ChatManager;
 import fr.neyuux.minigames.commands.MGMainCommand;
+import fr.neyuux.minigames.commands.builder.MGCommand;
 import fr.neyuux.minigames.database.DatabaseConfig;
 import fr.neyuux.minigames.database.DatabaseManager;
 import fr.neyuux.minigames.elo.EloConfig;
 import fr.neyuux.minigames.elo.EloDisplayManager;
 import fr.neyuux.minigames.elo.EloManager;
 import fr.neyuux.minigames.games.diamants.commands.builder.DiamantsCommand;
-import fr.neyuux.minigames.games.diamants.simulation.DiamantsSimulationStorage;
 import fr.neyuux.minigames.games.pvpkits.commands.builder.PvPKitsCommand;
 import fr.neyuux.minigames.items.CustomItemListener;
 import fr.neyuux.minigames.listeners.GlobalListener;
@@ -29,11 +29,10 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.sql.SQLException;
-import java.util.Locale;
-import java.util.logging.Level;
-import fr.neyuux.minigames.commands.builder.MGCommand;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.logging.Level;
 
 @Getter
 public class Plugin extends JavaPlugin {
@@ -51,7 +50,6 @@ public class Plugin extends JavaPlugin {
     private DatabaseManager databaseManager;
     private EloManager eloManager;
     private EloDisplayManager eloDisplayManager;
-    private DiamantsSimulationStorage diamantsSimulationStorage;
     private World world;
     private final List<MGCommand> registeredCommands = new ArrayList<>();
 
@@ -62,10 +60,6 @@ public class Plugin extends JavaPlugin {
 
         this.saveDefaultConfig();
         this.initGameDataFolders();
-        this.diamantsSimulationStorage = new DiamantsSimulationStorage(
-                this.getGameDataFolder(Games.DIAMANTS),
-                this.getLogger()
-        );
 
         try {
             PotionAttackDamageNerf.install(this.getLogger());
@@ -104,7 +98,7 @@ public class Plugin extends JavaPlugin {
 
         this.registerCommands(this.getCommandMap());
 
-        // Activation à chaud (ex: via NeyGin_Core) : PlayerJoinEvent ne se déclenche pas pour les joueurs déjà en ligne
+        // Activation à chaud : PlayerJoinEvent ne se déclenche pas pour les joueurs déjà en ligne
         for (Player online : Bukkit.getOnlinePlayers()) {
             this.eloManager.preloadOnlinePlayerAsync(online);
             this.gameManager.processPlayer(online, false);

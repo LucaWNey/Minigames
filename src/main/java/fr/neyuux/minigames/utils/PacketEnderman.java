@@ -7,12 +7,8 @@ import org.bukkit.craftbukkit.v1_8_R3.CraftWorld;
 import org.bukkit.entity.Player;
 
 import javax.annotation.Nullable;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.Collections;
-import java.util.Iterator;
 
 /**
  * Enderman purement piloté par paquets NMS (jamais ajouté au WorldServer),

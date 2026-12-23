@@ -1,13 +1,14 @@
-package fr.neyuux.minigames.elo;
+package fr.neyuux.minigames.elo.performance_calculator;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import fr.neyuux.minigames.elo.EloCalculator;
+import fr.neyuux.minigames.elo.EloConfig;
+import fr.neyuux.minigames.elo.EloRating;
+import fr.neyuux.minigames.elo.MatchRecord;
+
+import java.util.*;
 
 /**
- * Calculateur de performance FFA (pairwise joueur contre joueur, identique à la logique historique de Diamants).
+ * Calculateur de performance FFA (pairwise joueur contre joueur).
  */
 public class FfaPerformanceCalculator implements PerformanceCalculator {
 
