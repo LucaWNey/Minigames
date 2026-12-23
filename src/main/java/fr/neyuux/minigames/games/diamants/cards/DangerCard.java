@@ -13,11 +13,18 @@ public class DangerCard extends Card {
     }
 
     public enum DangerCardType {
-        ARAIGNEE,
-        DERZERK,
-        POULET,
-        TNT_RUN,
-        BACKROOM,
+        ARAIGNEE("Araignée"),
+        DERZERK("Derzerk"),
+        POULET("Poulet"),
+        TNT_RUN("TNT Run"),
+        BACKROOM("Backroom");
+
+        @Getter
+        private final String displayName;
+
+        DangerCardType(String displayName) {
+            this.displayName = displayName;
+        }
     }
 
 

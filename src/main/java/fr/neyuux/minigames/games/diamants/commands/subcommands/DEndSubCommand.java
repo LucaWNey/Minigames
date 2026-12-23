@@ -6,6 +6,7 @@ import fr.neyuux.minigames.games.diamants.DiamantsGame;
 import fr.neyuux.minigames.games.diamants.commands.builder.DiamantsSubCommand;
 import lombok.NonNull;
 import org.bukkit.entity.Player;
+import fr.neyuux.minigames.enums.GameState;
 
 public class DEndSubCommand extends DiamantsSubCommand {
 
@@ -17,6 +18,10 @@ public class DEndSubCommand extends DiamantsSubCommand {
     public void executeCommand(@NonNull Player player, @NonNull String label, @NonNull String[] args) {
         DiamantsGame game = requireRunningGame(player);
         if (game == null) return;
+        if (plugin.getGameManager().getCurrentState() == GameState.FINISHED) {
+            player.sendMessage(Plugin.getPrefix() + "§cLa partie est déjà terminée.");
+            return;
+        }
 
         game.endGame();
         player.sendMessage(Plugin.getPrefix() + "§aFin de partie déclenchée.");

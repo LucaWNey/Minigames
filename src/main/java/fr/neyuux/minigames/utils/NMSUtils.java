@@ -15,6 +15,7 @@ import org.bukkit.entity.Player;
 import javax.annotation.Nullable;
 import java.lang.reflect.Field;
 import java.util.Collection;
+import java.util.logging.Level;
 
 public final class NMSUtils {
 
@@ -26,7 +27,7 @@ public final class NMSUtils {
             footerField = PacketPlayOutPlayerListHeaderFooter.class.getDeclaredField("b");
             footerField.setAccessible(true);
         } catch (NoSuchFieldException e) {
-            e.printStackTrace();
+            Bukkit.getLogger().log(Level.SEVERE, "[NMSUtils] Champ footer introuvable", e);
         }
         TAB_FOOTER_FIELD = footerField;
     }
@@ -36,7 +37,10 @@ public final class NMSUtils {
 
     public static void sendPacket(Player player, Packet<?> packet) {
         if (player == null || !player.isOnline() || packet == null) return;
-        ((CraftPlayer) player).getHandle().playerConnection.sendPacket(packet);
+        PlayerConnection conn = ((CraftPlayer) player).getHandle().playerConnection;
+        if (conn != null) {
+            conn.sendPacket(packet);
+        }
     }
 
     public static void sendPacket(Collection<Player> players, Packet<?> packet) {
@@ -211,7 +215,7 @@ public final class NMSUtils {
 
     public static void broadcastPacket(Packet<?> packet) {
         if (packet == null) return;
-        for (Player player : org.bukkit.Bukkit.getOnlinePlayers()) {
+        for (Player player : Bukkit.getOnlinePlayers()) {
             sendPacket(player, packet);
         }
     }
@@ -259,7 +263,7 @@ public final class NMSUtils {
             try {
                 TAB_FOOTER_FIELD.set(packet, new ChatComponentText(footer != null ? footer : ""));
             } catch (IllegalAccessException e) {
-                e.printStackTrace();
+                Bukkit.getLogger().log(Level.SEVERE, "[NMSUtils] Impossible de définir le footer du tablist", e);
             }
         }
         sendPacket(player, packet);
@@ -268,6 +272,10 @@ public final class NMSUtils {
     public static void setNoAI(LivingEntity entity, boolean noAI) {
         if (entity == null) return;
         net.minecraft.server.v1_8_R3.Entity nms = ((CraftEntity) entity).getHandle();
+        if (nms instanceof EntityInsentient) {
+            ((EntityInsentient) nms).k(noAI);
+            return;
+        }
         NBTTagCompound tag = new NBTTagCompound();
         nms.c(tag);
         tag.setInt("NoAI", noAI ? 1 : 0);

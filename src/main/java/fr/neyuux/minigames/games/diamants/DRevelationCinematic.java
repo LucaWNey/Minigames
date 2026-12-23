@@ -41,10 +41,15 @@ class DRevelationCinematic {
     private final Set<UUID> cinematicUnfrozen = new HashSet<>();
     private final Set<UUID> horizontalOnlyFreeze = new HashSet<>();
     private boolean spectatorsHidden = false;
+    private Location activeSpecLocation = null;
 
     DRevelationCinematic(Expedition expedition, DiamantsGame game) {
         this.expedition = expedition;
         this.game = game;
+    }
+
+    Location getActiveSpecLocation() {
+        return this.activeSpecLocation;
     }
 
     void playEntranceDrop(DRoom room, List<DPlayer> activePlayers, Runnable onComplete) {
@@ -112,6 +117,7 @@ class DRevelationCinematic {
                 .fadeOutTime(4)
                 .build();
 
+        this.activeSpecLocation = ladderPoints.specLoc;
         this.cinematicFreeze = true;
         this.cinematicUnfrozen.clear();
         this.horizontalOnlyFreeze.clear();
@@ -141,19 +147,7 @@ class DRevelationCinematic {
                     expedition.setTempSpectator(dp);
                 }
             }
-            List<DPlayer> onlineStaying = staying.stream().filter(DPlayer::isOnline).collect(Collectors.toList());
-            for (DPlayer dp : onlineStaying) {
-                Player p = dp.getPlayer();
-                if (p != null && p.isOnline()) {
-                    if (p.getGameMode() == GameMode.SPECTATOR && p.getSpectatorTarget() != null) {
-                        p.setSpectatorTarget(null);
-                    }
-                    p.setGameMode(GameMode.ADVENTURE);
-                    p.setHealth(p.getMaxHealth());
-                    p.setFoodLevel(20);
-                    GameManager.applyBaseEffects(p);
-                }
-            }
+            List<DPlayer> onlineStaying = finalizeStayingPlayers(staying);
             expedition.setActivePlayers(onlineStaying);
             expedition.updateAllScoreboards();
             abm.removeGlobal(Expedition.TIMER_BAR_KEY);
@@ -241,9 +235,7 @@ class DRevelationCinematic {
         }
 
         scheduleTask(afterLeavingDelay, () -> {
-            List<DPlayer> onlineStaying = staying.stream()
-                    .filter(DPlayer::isOnline)
-                    .collect(Collectors.toList());
+            List<DPlayer> onlineStaying = finalizeStayingPlayers(staying);
             expedition.setActivePlayers(onlineStaying);
             expedition.updateAllScoreboards();
 
@@ -406,6 +398,31 @@ class DRevelationCinematic {
         }.runTaskLater(Plugin.getInstance(), delayTicks));
     }
 
+    private List<DPlayer> finalizeStayingPlayers(List<DPlayer> staying) {
+        List<DPlayer> onlineStaying = new ArrayList<>();
+        for (DPlayer dp : staying) {
+            if (dp.isOnline()) {
+                // Si le joueur s'est déconnecté puis reconnecté avant la fin de la cinématique, il continue l'expédition
+                dp.setTempSpectator(false);
+                Player p = dp.getPlayer();
+                if (p != null && p.isOnline()) {
+                    if (p.getGameMode() == GameMode.SPECTATOR && p.getSpectatorTarget() != null) {
+                        p.setSpectatorTarget(null);
+                    }
+                    p.setGameMode(GameMode.ADVENTURE);
+                    p.setHealth(p.getMaxHealth());
+                    p.setFoodLevel(20);
+                    GameManager.applyBaseEffects(p);
+                }
+                onlineStaying.add(dp);
+            } else {
+                int lost = dp.losePocketDiamonds();
+                game.addDiamondsLost(lost);
+            }
+        }
+        return onlineStaying;
+    }
+
     private void clearState() {
         for (BukkitTask task : this.tasks) {
             if (task != null) task.cancel();
@@ -413,6 +430,7 @@ class DRevelationCinematic {
         this.tasks.clear();
         this.skipAction = null;
         this.cinematicFreeze = false;
+        this.activeSpecLocation = null;
         this.cinematicUnfrozen.clear();
         this.horizontalOnlyFreeze.clear();
         restoreSpectatorVisibility();

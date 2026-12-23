@@ -27,15 +27,28 @@ public abstract class MGSubCommand {
     @Setter
     protected Predicate<Player> permissionTest;
 
+    @Getter
+    protected final String[] aliases;
+
     protected MGSubCommand(@NonNull Plugin plugin, @NonNull String name, @NonNull String description) {
         this(plugin, name, description, MGCommand.OPEN_USE);
     }
 
-    protected MGSubCommand(@NonNull Plugin plugin, @NonNull String name, @NonNull String description, @NonNull Predicate<Player> permissionTest) {
+    protected MGSubCommand(@NonNull Plugin plugin, @NonNull String name, @NonNull String description,
+                           @NonNull Predicate<Player> permissionTest, @NonNull String... aliases) {
         this.plugin = plugin;
         this.name = name;
         this.description = description;
         this.permissionTest = permissionTest;
+        this.aliases = aliases;
+    }
+
+    public boolean matches(String input) {
+        if (this.name.equalsIgnoreCase(input)) return true;
+        for (String alias : this.aliases) {
+            if (alias.equalsIgnoreCase(input)) return true;
+        }
+        return false;
     }
 
     public abstract void executeCommand(@NonNull Player player, @NonNull String label, @NonNull String[] args);

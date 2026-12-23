@@ -25,6 +25,14 @@ public class DPlayer extends GamePlayer {
     private boolean ready = false;
     private boolean tempSpectator = false;
 
+    private int diamondsLostInPocket = 0;
+    private int trapDeaths = 0;
+    private int totalReturns = 0;
+    private int soloReturns = 0;
+    private int treasuresClaimed = 0;
+    private int maxPocketBanked = 0;
+    private int roundsSurvived = 0;
+
     public DPlayer(UUID playerUuid) {
         super(playerUuid);
     }
@@ -48,8 +56,40 @@ public class DPlayer extends GamePlayer {
         this.pocketDiamonds = 0;
     }
 
-    public void losePocketDiamonds() {
+    public int losePocketDiamonds() {
+        int lost = this.pocketDiamonds;
+        if (lost > 0) {
+            this.diamondsLostInPocket += lost;
+        }
         this.pocketDiamonds = 0;
+        return lost;
+    }
+
+    public void recordDiamondsLost(int amount) {
+        if (amount > 0) {
+            this.diamondsLostInPocket += amount;
+        }
+    }
+
+    public void incrementTrapDeaths() {
+        this.trapDeaths++;
+    }
+
+    public void recordReturn(int banked, boolean solo, int treasuresCount) {
+        this.totalReturns++;
+        if (solo) {
+            this.soloReturns++;
+        }
+        if (treasuresCount > 0) {
+            this.treasuresClaimed += treasuresCount;
+        }
+        if (banked > this.maxPocketBanked) {
+            this.maxPocketBanked = banked;
+        }
+    }
+
+    public void incrementRoundsSurvived() {
+        this.roundsSurvived++;
     }
 
     public void resetForNewExpedition() {
@@ -61,6 +101,13 @@ public class DPlayer extends GamePlayer {
 
     public void resetForNewGame() {
         this.chestDiamonds = 0;
+        this.diamondsLostInPocket = 0;
+        this.trapDeaths = 0;
+        this.totalReturns = 0;
+        this.soloReturns = 0;
+        this.treasuresClaimed = 0;
+        this.maxPocketBanked = 0;
+        this.roundsSurvived = 0;
         this.resetForNewExpedition();
     }
 }

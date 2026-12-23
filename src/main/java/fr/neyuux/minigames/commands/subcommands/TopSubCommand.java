@@ -53,39 +53,45 @@ public class TopSubCommand extends MGSubCommand {
             page = parsedPage;
         }
 
+        if (!plugin.getEloManager().isDatabaseConnected()) {
+            player.sendMessage(Plugin.getPrefix() + "§cLa base de données est actuellement indisponible.");
+            return;
+        }
+
         final String finalGameId = gameId;
         final int finalPage = page;
-        int offset = (finalPage - 1) * PAGE_SIZE;
+        long offset = ((long) finalPage - 1L) * PAGE_SIZE;
 
-        plugin.getEloManager().fetchTopAsync(finalGameId, PAGE_SIZE, offset).thenAccept(entries ->
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    if (!player.isOnline()) return;
+        plugin.getEloManager().fetchTopAsync(finalGameId, PAGE_SIZE, offset).thenAccept(entries -> {
+            if (!plugin.isEnabled()) return;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!player.isOnline()) return;
 
-                    if (entries.isEmpty()) {
-                        player.sendMessage(Plugin.getPrefix() + "§7Aucun joueur classé pour "
-                                + formatGameTitle(finalGameId) + " §7(page " + finalPage + ").");
-                        return;
-                    }
+                if (entries.isEmpty()) {
+                    player.sendMessage(Plugin.getPrefix() + "§7Aucun joueur classé pour "
+                            + formatGameTitle(finalGameId) + " §7(page " + finalPage + ").");
+                    return;
+                }
 
-                    player.sendMessage("§8§m----------------------------------------");
-                    player.sendMessage(Plugin.getPrefix() + "§6§lClassement " + formatGameTitle(finalGameId)
-                            + " §7(Page " + finalPage + ")");
-                    player.sendMessage("");
+                player.sendMessage("§8§m----------------------------------------");
+                player.sendMessage(Plugin.getPrefix() + "§6§lClassement " + formatGameTitle(finalGameId)
+                        + " §7(Page " + finalPage + ")");
+                player.sendMessage("");
 
-                    for (LeaderboardEntry entry : entries) {
-                        String posPrefix = formatPosition(entry.getPosition());
-                        player.sendMessage(String.format(Locale.US,
-                                " %s §f%s §8» %s §8| §a%dW§7/%dG",
-                                posPrefix,
-                                entry.getLastName(),
-                                entry.getRankDisplay().formatFull(),
-                                entry.getWins(),
-                                entry.getGamesPlayed()
-                        ));
-                    }
-                    player.sendMessage("§8§m----------------------------------------");
-                })
-        );
+                for (LeaderboardEntry entry : entries) {
+                    String posPrefix = formatPosition(entry.getPosition());
+                    player.sendMessage(String.format(Locale.US,
+                            " %s §f%s §8» %s §8| §a%dW§7/%dG",
+                            posPrefix,
+                            entry.getLastName(),
+                            entry.getRankDisplay().formatFull(),
+                            entry.getWins(),
+                            entry.getGamesPlayed()
+                    ));
+                }
+                player.sendMessage("§8§m----------------------------------------");
+            });
+        });
     }
 
     private String formatPosition(int pos) {

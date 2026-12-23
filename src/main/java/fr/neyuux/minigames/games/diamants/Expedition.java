@@ -154,19 +154,31 @@ public class Expedition {
         Card drawnCard = game.getDeck().draw();
         if (drawnCard == null) {
             broadcast("§cLa pioche est vide ! Tous les explorateurs rentrent avec leur poche.");
-            this.players.forEach(DPlayer::bankDiamonds);
+            boolean solo = this.players.size() == 1;
+            for (DPlayer dp : this.players) {
+                int banked = dp.getPocketDiamonds();
+                dp.bankDiamonds();
+                dp.recordReturn(banked, solo, 0);
+            }
             this.players.clear();
             endExpedition();
             return;
         }
 
         this.currentRound++;
+        game.incrementTotalRounds();
         this.cardsDrawn.add(drawnCard);
 
         boolean isFatalDanger = false;
         if (drawnCard instanceof DangerCard) {
             DangerCard.DangerCardType dangerType = ((DangerCard) drawnCard).getCardType();
             isFatalDanger = dangersThisExpedition.stream().anyMatch(d -> d.getCardType() == dangerType);
+        }
+
+        if (!isFatalDanger) {
+            for (DPlayer dp : this.players) {
+                dp.incrementRoundsSurvived();
+            }
         }
 
         this.currentRoom = game.getRoomManager().getRoomForCard(drawnCard, isFatalDanger);
@@ -195,13 +207,14 @@ public class Expedition {
     private void handleFatalRoom(DangerCard danger) {
         this.phase = ExpeditionPhase.FATAL_TRAP;
         DangerCard.DangerCardType type = danger.getCardType();
+        game.recordFatalTrap(type);
         int trapDuration = Math.max(60, this.players.size() * 10);
 
         this.cardsDrawn.remove(danger);
 
         for (DPlayer dp : this.players) {
-            int lost = dp.getPocketDiamonds();
-            dp.losePocketDiamonds();
+            int lost = dp.losePocketDiamonds();
+            game.addDiamondsLost(lost);
             dp.setChoice(DPlayer.Choice.LEAVE);
             dp.sendMessage(Plugin.getPrefix() + "§c§lDouble calamité (" + type.name() + ") ! Vous êtes piégés et perdez vos §e" + lost + " diamants §c§len poche !");
         }
@@ -275,7 +288,9 @@ public class Expedition {
         diamondsOnPath = diamondsOnPath % leaving.size();
 
         int treasureGain = 0;
+        int treasuresTaken = 0;
         if (leaving.size() == 1 && !treasuresOnPath.isEmpty()) {
+            treasuresTaken = treasuresOnPath.size();
             for (TreasureCard treasure : treasuresOnPath) {
                 treasureGain += treasure.getValue();
                 game.incrementTreasureCount();
@@ -284,9 +299,10 @@ public class Expedition {
             treasuresOnPath.clear();
         }
 
+        boolean solo = leaving.size() == 1;
         for (DPlayer dp : leaving) {
             int banked = dp.getPocketDiamonds() + shareFromPath + treasureGain;
-            list.add(new LeavingReward(dp, banked, shareFromPath, treasureGain));
+            list.add(new LeavingReward(dp, banked, shareFromPath, treasureGain, solo, treasuresTaken));
         }
         return list;
     }
@@ -299,6 +315,7 @@ public class Expedition {
         dp.addPocketDiamonds(reward.shareFromPath + reward.treasureGain);
         int banked = dp.getPocketDiamonds();
         dp.bankDiamonds();
+        dp.recordReturn(banked, reward.solo, reward.treasuresCount);
 
         String bonus = (reward.shareFromPath > 0 ? " §7(dont §b+" + reward.shareFromPath + " §7du chemin)" : "")
                 + (reward.treasureGain > 0 ? " §6(dont +" + reward.treasureGain + " de trésor !)" : "");
@@ -319,11 +336,17 @@ public class Expedition {
     }
 
     public void eliminatePlayer(DPlayer dp) {
-        eliminatePlayer(dp, null);
+        eliminatePlayer(dp, null, false);
     }
 
     public void eliminatePlayer(DPlayer dp, @Nullable Entity killer) {
+        eliminatePlayer(dp, killer, false);
+    }
+
+    public void eliminatePlayer(DPlayer dp, @Nullable Entity killer, boolean voidDeath) {
         if (this.phase != ExpeditionPhase.FATAL_TRAP || !this.players.remove(dp)) return;
+
+        dp.incrementTrapDeaths();
 
         Player p = dp.getPlayer();
         if (p != null) {
@@ -333,7 +356,7 @@ public class Expedition {
 
         Player killerPlayer = killer == null ? null : GlobalListener.resolveAttackerPlayer(killer);
         DPlayer pusher = null;
-        if (killer == null) {
+        if (killer == null && voidDeath) {
             for (DPlayer candidate : dp.getRecentDamagers(PVP_PUSH_WINDOW_SECONDS, DPlayer.class)) {
                 if (game.hasParticipant(candidate)) { pusher = candidate; break; }
             }
@@ -380,6 +403,7 @@ public class Expedition {
             p.setHealth(p.getMaxHealth());
             p.setGameMode(GameMode.SPECTATOR);
             HeldItemHider.show(p);
+            HeldItemHider.setSpectatorViewer(p, true);
             if (revelationCinematic.isActive()) {
                 revelationCinematic.syncSpectatorVisibility();
             } else {
@@ -408,6 +432,9 @@ public class Expedition {
     }
 
     public Location getSpectatorJoinLocation() {
+        if (revelationCinematic.isActive() && revelationCinematic.getActiveSpecLocation() != null) {
+            return revelationCinematic.getActiveSpecLocation();
+        }
         for (DPlayer active : this.players) {
             Player p = active.getPlayer();
             if (p != null && p.isOnline() && p.getGameMode() != GameMode.SPECTATOR) {
@@ -578,13 +605,17 @@ public class Expedition {
         private final int banked;
         private final int shareFromPath;
         private final int treasureGain;
+        private final boolean solo;
+        private final int treasuresCount;
         private boolean applied = false;
 
-        LeavingReward(DPlayer player, int banked, int shareFromPath, int treasureGain) {
+        LeavingReward(DPlayer player, int banked, int shareFromPath, int treasureGain, boolean solo, int treasuresCount) {
             this.player = player;
             this.banked = banked;
             this.shareFromPath = shareFromPath;
             this.treasureGain = treasureGain;
+            this.solo = solo;
+            this.treasuresCount = treasuresCount;
         }
     }
 }

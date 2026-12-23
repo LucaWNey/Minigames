@@ -80,7 +80,9 @@ public class ActionBarManager {
 
     public void clearPlayer(Player player) {
         this.playerSegments.remove(player.getUniqueId());
-        this.activeReceivers.remove(player.getUniqueId());
+        if (this.activeReceivers.remove(player.getUniqueId()) && player.isOnline()) {
+            Plugin.sendActionBar(player, "");
+        }
     }
 
     public void clearAll() {
@@ -91,6 +93,7 @@ public class ActionBarManager {
                 Plugin.sendActionBar(player, "");
             }
         }
+        this.activeReceivers.clear();
     }
 
     private void send(Player player) {

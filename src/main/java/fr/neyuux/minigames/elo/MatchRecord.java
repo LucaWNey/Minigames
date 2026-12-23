@@ -44,11 +44,16 @@ public class MatchRecord {
     }
 
     public int getTotalPlayers() {
-        int count = 0;
+        Set<UUID> unique = new HashSet<>();
         for (List<UUID> group : ranking) {
-            count += group.size();
+            if (group == null) continue;
+            for (UUID uuid : group) {
+                if (uuid != null) {
+                    unique.add(uuid);
+                }
+            }
         }
-        return count;
+        return unique.size();
     }
 
     @Nullable
@@ -112,16 +117,27 @@ public class MatchRecord {
 
         public Builder meta(String key, Object value) {
             if (key != null && value != null) {
-                this.metadata.put(key, value);
+                this.metadata.put(key, normalizeValue(value));
             }
             return this;
         }
 
         public Builder playerStat(UUID playerUuid, String key, Object value) {
             if (playerUuid != null && key != null && value != null) {
-                this.playerStats.computeIfAbsent(playerUuid, k -> new LinkedHashMap<>()).put(key, value);
+                this.playerStats.computeIfAbsent(playerUuid, k -> new LinkedHashMap<>()).put(key, normalizeValue(value));
             }
             return this;
+        }
+
+        private static Object normalizeValue(Object value) {
+            // Avoid Gson 2.2.4 reflection errors on JDK internal collections (e.g. Collections$EmptyList) on Java 17+
+            if (value instanceof List) {
+                return new ArrayList<>((List<?>) value);
+            }
+            if (value instanceof Set) {
+                return new LinkedHashSet<>((Set<?>) value);
+            }
+            return value;
         }
 
         public MatchRecord build() {

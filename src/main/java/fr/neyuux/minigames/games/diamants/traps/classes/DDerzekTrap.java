@@ -8,7 +8,9 @@ import fr.neyuux.minigames.games.diamants.traps.DAbstractFatalTrap;
 import fr.neyuux.minigames.items.CustomItemStack;
 import fr.neyuux.minigames.utils.LocationUtils;
 import fr.neyuux.minigames.utils.NPC;
+import org.bukkit.Bukkit;
 import org.bukkit.Effect;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -68,6 +70,8 @@ public class DDerzekTrap extends DAbstractFatalTrap {
 
         if (!fatal) return;
 
+        replaceLaddersWithIronBars(room);
+
         for (DPlayer dp : victims) {
             Player p = dp.getPlayer();
             if (p != null && p.isOnline()) {
@@ -85,14 +89,15 @@ public class DDerzekTrap extends DAbstractFatalTrap {
             public void run() {
                 breakCage(cageCenter);
                 startChaseLoop(victims);
-                startHookDetectionLoop();
+                startHookDetectionLoop(victims);
             }
         }.runTaskLater(Plugin.getInstance(), CAGE_BREAK_DELAY_TICKS));
     }
 
     @Override
     public String getDeathMessage(DPlayer victim, Entity killer) {
-        return victim.getTeamColor() + victim.getName() + " §ca été découpé par §bDerzerk_ §c!";
+        String color = victim.getTeamColor() != null ? victim.getTeamColor() : "§f";
+        return color + victim.getName() + " §ca été découpé par §bDerzerk_ §c!";
     }
 
     @Override
@@ -126,7 +131,7 @@ public class DDerzekTrap extends DAbstractFatalTrap {
         }
     }
 
-    private void startHookDetectionLoop() {
+    private void startHookDetectionLoop(List<DPlayer> victims) {
         trackTask(new BukkitRunnable() {
             @Override
             public void run() {
@@ -140,7 +145,9 @@ public class DDerzekTrap extends DAbstractFatalTrap {
                     if (nearby instanceof FishHook) {
                         FishHook hook = (FishHook) nearby;
                         if (hook.getShooter() instanceof Player) {
-                            if (hitByPlayer((Player) hook.getShooter(), 1.8)) {
+                            Player shooter = (Player) hook.getShooter();
+                            boolean isVictim = victims.stream().anyMatch(dp -> dp.getPlayerUuid().equals(shooter.getUniqueId()));
+                            if (isVictim && hitByPlayer(shooter, 1.8)) {
                                 hook.remove();
                             }
                             break;
@@ -234,18 +241,20 @@ public class DDerzekTrap extends DAbstractFatalTrap {
                     ticksSinceLastAttack = 0;
                     derzekNpc.swingArm();
                     target.damage(ATTACK_DAMAGE);
-                    Vector kb = target.getLocation().toVector().subtract(npcLoc.toVector()).normalize().multiply(0.85).setY(0.38);
-                    target.setVelocity(kb);
+                    if (target.isOnline() && target.getGameMode() != GameMode.SPECTATOR) {
+                        Vector diff = target.getLocation().toVector().subtract(npcLoc.toVector());
+                        Vector kb = (diff.lengthSquared() > 0.0001)
+                                ? diff.normalize().multiply(0.85).setY(0.38)
+                                : new Vector(0, 0.38, 0);
+                        target.setVelocity(kb);
+                    }
                 }
             }
         }.runTaskTimer(Plugin.getInstance(), 0L, 2L));
     }
 
     private Vector rotateY(Vector v, double degrees) {
-        double rad = Math.toRadians(degrees);
-        double cos = Math.cos(rad);
-        double sin = Math.sin(rad);
-        return new Vector(v.getX() * cos - v.getZ() * sin, 0, v.getX() * sin + v.getZ() * cos);
+        return LocationUtils.rotateY(v, degrees);
     }
 
     private Location tryMove(Location origin, Vector unitDir) {
@@ -342,5 +351,19 @@ public class DDerzekTrap extends DAbstractFatalTrap {
             this.derzekNpc.destroy();
             this.derzekNpc = null;
         }
+        for (UUID uuid : this.givenRods) {
+            Player p = Bukkit.getPlayer(uuid);
+            if (p != null && p.isOnline()) {
+                ItemStack[] contents = p.getInventory().getContents();
+                for (int i = 0; i < contents.length; i++) {
+                    ItemStack item = contents[i];
+                    if (item != null && item.getType() == Material.FISHING_ROD) {
+                        p.getInventory().setItem(i, null);
+                    }
+                }
+                p.updateInventory();
+            }
+        }
+        this.givenRods.clear();
     }
 }

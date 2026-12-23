@@ -38,7 +38,10 @@ public class DTntRunTrap extends DAbstractFatalTrap {
 
         prepareFatalArena(room);
 
-        double deathY = room.getLadderZone().getCenterLocation().getBlockY() - FALL_DEATH_OFFSET;
+        double deathBaseY = (room.getLadderZone() != null && room.getLadderZone().getCenterLocation() != null)
+                ? room.getLadderZone().getCenterLocation().getBlockY()
+                : center.getBlockY();
+        double deathY = deathBaseY - FALL_DEATH_OFFSET;
         center.getWorld().playSound(center, Sound.FUSE, 1.5f, 1.0f);
 
         trackTask(new BukkitRunnable() {
@@ -56,7 +59,7 @@ public class DTntRunTrap extends DAbstractFatalTrap {
                     Location loc = player.getLocation();
                     if (loc.getY() <= deathY) {
                         if (expedition != null) {
-                            expedition.eliminatePlayer(dp);
+                            expedition.eliminatePlayer(dp, null, true);
                         } else {
                             player.teleport(center);
                         }

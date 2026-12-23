@@ -9,6 +9,7 @@ import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 
 import java.util.Collection;
+import org.bukkit.util.Vector;
 
 public final class LocationUtils {
 
@@ -82,5 +83,12 @@ public final class LocationUtils {
             }
         }
         return null;
+    }
+
+    public static Vector rotateY(Vector v, double degrees) {
+        double rad = Math.toRadians(degrees);
+        double cos = Math.cos(rad);
+        double sin = Math.sin(rad);
+        return new Vector(v.getX() * cos - v.getZ() * sin, 0, v.getX() * sin + v.getZ() * cos);
     }
 }

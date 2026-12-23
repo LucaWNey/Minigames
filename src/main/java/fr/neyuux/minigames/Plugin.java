@@ -25,6 +25,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.sql.SQLException;
 import java.util.logging.Level;
+import fr.neyuux.minigames.commands.builder.MGCommand;
+import java.util.ArrayList;
+import java.util.List;
 
 @Getter
 public class Plugin extends JavaPlugin {
@@ -43,6 +46,7 @@ public class Plugin extends JavaPlugin {
     private EloManager eloManager;
     private EloDisplayManager eloDisplayManager;
     private World world;
+    private final List<MGCommand> registeredCommands = new ArrayList<>();
 
 
     @Override
@@ -76,17 +80,22 @@ public class Plugin extends JavaPlugin {
         EloConfig eloConfig = new EloConfig(this.getConfig());
         this.eloManager = new EloManager(this, this.databaseManager, eloConfig);
         this.eloManager.init();
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            this.eloManager.preloadOnlinePlayerAsync(online);
-        }
-
-        this.eloDisplayManager.refreshAll();
 
         new GlobalListener().register();
         new CustomItemListener().register();
 
         this.registerCommands(this.getCommandMap());
 
+        // Activation à chaud (ex: via NeyGin_Core) : PlayerJoinEvent ne se déclenche pas pour les joueurs déjà en ligne
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            this.eloManager.preloadOnlinePlayerAsync(online);
+            this.gameManager.processPlayer(online, false);
+            this.chatManager.syncPlayer(online);
+            Plugin.updateTab(online);
+            this.scoreboardManager.createBoard(online);
+        }
+
+        this.eloDisplayManager.refreshAll();
         HeldItemHider.injectAll();
 
         super.onEnable();
@@ -105,15 +114,21 @@ public class Plugin extends JavaPlugin {
         if (this.actionBarManager != null) {
             this.actionBarManager.stop();
         }
+        if (this.eloDisplayManager != null) {
+            this.eloDisplayManager.hideAll();
+        }
+        CommandMap commandMap = this.getCommandMap();
+        for (MGCommand cmd : this.registeredCommands) {
+            cmd.unregisterCommand(commandMap);
+        }
+        this.registeredCommands.clear();
+        CustomItemListener.clearHandlers();
 
         if (this.databaseManager != null) {
             this.databaseManager.close();
         }
-
-        if (this.eloDisplayManager != null) {
-            this.eloDisplayManager.hideAll();
-        }
         super.onDisable();
+        INSTANCE = null;
     }
 
     public static Plugin getInstance() {
@@ -138,8 +153,13 @@ public class Plugin extends JavaPlugin {
     }
 
     private void registerCommands(@NonNull CommandMap commandMap) {
-        new MGMainCommand(this).registerCommand(commandMap);
-        new DiamantsCommand(this).registerCommand(commandMap);
+        MGMainCommand mainCmd = new MGMainCommand(this);
+        mainCmd.registerCommand(commandMap);
+        this.registeredCommands.add(mainCmd);
+
+        DiamantsCommand diamantsCmd = new DiamantsCommand(this);
+        diamantsCmd.registerCommand(commandMap);
+        this.registeredCommands.add(diamantsCmd);
     }
 
 

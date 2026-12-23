@@ -10,6 +10,9 @@ import javax.annotation.Nullable;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Collections;
+import java.util.Iterator;
 
 /**
  * Enderman purement piloté par paquets NMS (jamais ajouté au WorldServer),
@@ -61,9 +64,21 @@ public class PacketEnderman {
         sendToViewers(metadataPacket);
     }
 
+    private static final Set<PacketEnderman> ACTIVE_INSTANCES = Collections.newSetFromMap(
+            new ConcurrentHashMap<>()
+    );
+
+    public static void onPlayerQuit(UUID uuid) {
+        if (uuid == null) return;
+        for (PacketEnderman instance : ACTIVE_INSTANCES) {
+            instance.viewers.remove(uuid);
+        }
+    }
+
     public void showTo(Player viewer) {
         if (viewer == null || !viewer.isOnline()) return;
 
+        ACTIVE_INSTANCES.add(this);
         if (this.viewers.add(viewer.getUniqueId())) {
             NMSUtils.sendPacket(viewer, new PacketPlayOutSpawnEntityLiving(this.handle));
         } else {
@@ -93,12 +108,18 @@ public class PacketEnderman {
 
     public void destroy() {
         hideFromAll();
+        ACTIVE_INSTANCES.remove(this);
     }
 
     private void sendToViewers(Packet<?>... packets) {
-        for (UUID uuid : this.viewers) {
+        Iterator<UUID> it = this.viewers.iterator();
+        while (it.hasNext()) {
+            UUID uuid = it.next();
             Player viewer = Bukkit.getPlayer(uuid);
-            if (viewer == null || !viewer.isOnline()) continue;
+            if (viewer == null || !viewer.isOnline()) {
+                it.remove();
+                continue;
+            }
             for (Packet<?> packet : packets) {
                 NMSUtils.sendPacket(viewer, packet);
             }

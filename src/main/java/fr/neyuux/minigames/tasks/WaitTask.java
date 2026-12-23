@@ -55,6 +55,10 @@ public class WaitTask {
     }
 
     public WaitTask start() {
+        if (this.task != null) {
+            this.task.cancel();
+            this.task = null;
+        }
         this.finished = false;
         this.task = new BukkitRunnable() {
             @Override

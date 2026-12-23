@@ -78,7 +78,8 @@ public class DiamantsListener extends GameListener {
             Entity killer = (event instanceof EntityDamageByEntityEvent)
                     ? ((EntityDamageByEntityEvent) event).getDamager()
                     : null;
-            expedition.eliminatePlayer(dPlayer, killer);
+            boolean voidDeath = event.getCause() == EntityDamageEvent.DamageCause.VOID;
+            expedition.eliminatePlayer(dPlayer, killer, voidDeath);
         }
     }
 
@@ -95,16 +96,21 @@ public class DiamantsListener extends GameListener {
         Location deathLoc = player.getLocation().clone();
         Expedition expedition = game.getCurrentExpedition();
         DPlayer dPlayer = game.getDPlayer(player);
+        EntityDamageEvent lastDamage = player.getLastDamageCause();
+        boolean voidDeath = lastDamage != null && lastDamage.getCause() == EntityDamageEvent.DamageCause.VOID;
 
         Bukkit.getScheduler().runTaskLater(Plugin.getInstance(), () -> {
+            if (!player.isOnline()) return;
             if (player.isDead()) {
                 player.spigot().respawn();
                 GameManager.applyBaseEffects(player);
                 game.getTrapManager().showActiveTrapTo(player);
             }
-            player.teleport(deathLoc);
+            if (!voidDeath) {
+                player.teleport(deathLoc);
+            }
             if (expedition != null && dPlayer != null) {
-                expedition.eliminatePlayer(dPlayer, player.getKiller());
+                expedition.eliminatePlayer(dPlayer, player.getKiller(), voidDeath);
             }
         }, 1L);
     }
@@ -201,8 +207,17 @@ public class DiamantsListener extends GameListener {
         DiamantsGame game = diamants.getCurrentGame();
         if (game == null || game.getCurrentExpedition() == null) return;
 
-        if (game.getCurrentExpedition().getChestManager().isManagedInventory(event.getInventory())) {
+        Expedition expedition = game.getCurrentExpedition();
+        if (expedition.getChestManager().isManagedInventory(event.getInventory())) {
             event.setCancelled(true);
+            return;
+        }
+        if (expedition.getPhase() == Expedition.ExpeditionPhase.CHOICE
+                && event.getWhoClicked() instanceof Player) {
+            DPlayer dPlayer = game.getDPlayer((Player) event.getWhoClicked());
+            if (dPlayer != null && expedition.getPlayers().contains(dPlayer)) {
+                event.setCancelled(true);
+            }
         }
     }
 
@@ -233,7 +248,15 @@ public class DiamantsListener extends GameListener {
         if (dPlayer != null && game.hasParticipant(dPlayer)) {
             Expedition expedition = game.getCurrentExpedition();
             if (expedition == null || expedition.getPhase() != Expedition.ExpeditionPhase.REVELATION) {
-                dPlayer.losePocketDiamonds();
+                int pending = (expedition != null && expedition.getPlayers().contains(dPlayer))
+                        ? expedition.getChestManager().getPendingDiamonds(dPlayer.getPlayerUuid())
+                        : 0;
+                int lost = dPlayer.losePocketDiamonds();
+                if (pending > 0) {
+                    dPlayer.recordDiamondsLost(pending);
+                    lost += pending;
+                }
+                game.addDiamondsLost(lost);
             }
             dPlayer.setTempSpectator(true);
             dPlayer.setReady(false);

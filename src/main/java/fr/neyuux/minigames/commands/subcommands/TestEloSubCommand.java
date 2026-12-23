@@ -49,7 +49,7 @@ public class TestEloSubCommand extends MGSubCommand {
 
         try {
             perf = Double.parseDouble(args[2]);
-            if (perf < -1.0 || perf > 1.0) {
+            if (!Double.isFinite(perf) || perf < -1.0 || perf > 1.0) {
                 player.sendMessage(Plugin.getPrefix() + "§cLa perf doit être comprise entre -1.0 et 1.0.");
                 return;
             }
@@ -72,6 +72,7 @@ public class TestEloSubCommand extends MGSubCommand {
         if (!args[4].equalsIgnoreCase("auto")) {
             try {
                 explicitDiff = Double.parseDouble(args[4]);
+                if (!Double.isFinite(explicitDiff)) throw new NumberFormatException();
             } catch (NumberFormatException e) {
                 player.sendMessage(Plugin.getPrefix() + "§cdiffMmr invalide (nombre positif/négatif ou 'auto').");
                 return;
@@ -91,6 +92,7 @@ public class TestEloSubCommand extends MGSubCommand {
         if (args.length >= 7) {
             try {
                 currentMmr = Double.parseDouble(args[6]);
+                if (!Double.isFinite(currentMmr)) throw new NumberFormatException();
             } catch (NumberFormatException e) {
                 player.sendMessage(Plugin.getPrefix() + "§cMMR optionnel invalide.");
                 return;
@@ -108,8 +110,9 @@ public class TestEloSubCommand extends MGSubCommand {
                 game.name(), perf, playerCount, explicitDiff, currentPoints, currentMmr
         );
 
-        String deltaStr = res.getLpDelta() > 0 ? "§a+" + res.getLpDelta() + " LP"
-                : (res.getLpDelta() < 0 ? "§c" + res.getLpDelta() + " LP" : "§7±0 LP");
+        String unit = (currentPoints != null && currentPoints >= config.getProdigyThreshold()) ? "pts" : "LP";
+        String deltaStr = res.getLpDelta() > 0 ? "§a+" + res.getLpDelta() + " " + unit
+                : (res.getLpDelta() < 0 ? "§c" + res.getLpDelta() + " " + unit : "§7±0 " + unit);
 
         player.sendMessage("§8§m----------------------------------------");
         player.sendMessage(Plugin.getPrefix() + "§6§lSimulation Elo §8- " + game.getPrefix());

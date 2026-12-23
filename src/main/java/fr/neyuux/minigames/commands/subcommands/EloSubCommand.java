@@ -57,29 +57,33 @@ public class EloSubCommand extends MGSubCommand {
         final String finalGameId = requestedGameId;
         EloManager eloManager = plugin.getEloManager();
 
-        eloManager.fetchProfileByNameAsync(finalTargetName).thenAccept(optProfile ->
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    if (!player.isOnline()) return;
+        eloManager.fetchProfileByNameAsync(finalTargetName).thenAccept(optProfile -> {
+            if (!plugin.isEnabled()) return;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!player.isOnline()) return;
 
-                    if (!optProfile.isPresent()) {
-                        player.sendMessage(Plugin.getPrefix() + "§cAucun profil Elo trouvé pour §e" + finalTargetName + "§c.");
-                        return;
-                    }
+                if (!optProfile.isPresent()) {
+                    player.sendMessage(Plugin.getPrefix() + "§cAucun profil Elo trouvé pour §e" + finalTargetName + "§c.");
+                    return;
+                }
 
-                    PlayerEloProfile profile = optProfile.get();
-                    if (finalGameId != null) {
-                        sendSingleGameElo(player, profile, finalGameId);
-                    } else {
-                        sendOverviewElo(player, profile);
-                    }
-                })
-        );
+                PlayerEloProfile profile = optProfile.get();
+                if (finalGameId != null) {
+                    sendSingleGameElo(player, profile, finalGameId);
+                } else {
+                    sendOverviewElo(player, profile);
+                }
+            });
+        });
     }
 
     private void sendOverviewElo(Player viewer, PlayerEloProfile profile) {
         EloManager eloManager = plugin.getEloManager();
         EloConfig config = eloManager.getConfig();
-        EloRating global = profile.getGlobalRating(config);
+        EloRating global = profile.getRatings().get(EloConfig.GLOBAL_GAME_ID);
+        if (global == null) {
+            global = EloRating.createDefault(profile.getPlayerUuid(), EloConfig.GLOBAL_GAME_ID, config);
+        }
         RankDisplay globalRank = eloManager.resolveRank(profile.getPlayerUuid(), EloConfig.GLOBAL_GAME_ID, global.getRankPoints());
         RankDisplay globalPeak = RankDisplay.resolve(global.getPeakPoints(), config, null);
 
@@ -93,14 +97,18 @@ public class EloSubCommand extends MGSubCommand {
 
         List<Games> playedGames = Arrays.stream(Games.values())
                 .filter(g -> g != Games.NONE)
-                .filter(g -> profile.getOrCreateRating(g, config).getGamesPlayed() > 0)
+                .filter(g -> {
+                    EloRating r = profile.getRatings().get(g.name());
+                    return r != null && r.getGamesPlayed() > 0;
+                })
                 .collect(Collectors.toList());
 
         if (!playedGames.isEmpty()) {
             viewer.sendMessage("");
             viewer.sendMessage(" §fPar mini-jeu :");
             for (Games game : playedGames) {
-                EloRating r = profile.getOrCreateRating(game, config);
+                EloRating r = profile.getRatings().get(game.name());
+                if (r == null) continue;
                 RankDisplay display = eloManager.resolveRank(profile.getPlayerUuid(), game.name(), r.getRankPoints());
                 viewer.sendMessage(" §8• " + game.getPrefix() + " §8: " + display.formatFull()
                         + " §7(" + r.getWins() + "W / " + r.getGamesPlayed() + "G)");
@@ -241,20 +249,21 @@ public class EloSubCommand extends MGSubCommand {
 
         boolean syncMmr = args.length >= 6 && Boolean.parseBoolean(args[5]);
 
-        plugin.getEloManager().setPlayerEloAsync(targetName, game, points, syncMmr).thenAccept(optRating ->
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    if (!sender.isOnline()) return;
-                    if (!optRating.isPresent()) {
-                        sender.sendMessage(Plugin.getPrefix() + "§cJoueur §e" + targetName + " §cintrouvable en base de données.");
-                        return;
-                    }
-                    EloRating r = optRating.get();
-                    RankDisplay display = plugin.getEloManager().resolveRank(r.getPlayerUuid(), game.name(), r.getRankPoints());
-                    sender.sendMessage(Plugin.getPrefix() + "§aElo " + game.getPrefix() + " §ade §f" + targetName
-                            + " §adéfini à " + display.formatFull()
-                            + (syncMmr ? String.format(Locale.US, " §7(MMR synchronisé : §e%.1f§7)", r.getHiddenMmr()) : " §7(MMR inchangé)"));
-                })
-        );
+        plugin.getEloManager().setPlayerEloAsync(targetName, game, points, syncMmr).thenAccept(optRating -> {
+            if (!plugin.isEnabled()) return;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!sender.isOnline()) return;
+                if (!optRating.isPresent()) {
+                    sender.sendMessage(Plugin.getPrefix() + "§cImpossible de modifier l'Elo de §e" + targetName + " §c(joueur introuvable ou erreur BDD).");
+                    return;
+                }
+                EloRating r = optRating.get();
+                RankDisplay display = plugin.getEloManager().resolveRank(r.getPlayerUuid(), game.name(), r.getRankPoints());
+                sender.sendMessage(Plugin.getPrefix() + "§aElo " + game.getPrefix() + " §ade §f" + targetName
+                        + " §adéfini à " + display.formatFull()
+                        + (syncMmr ? String.format(Locale.US, " §7(MMR synchronisé : §e%.1f§7)", r.getHiddenMmr()) : " §7(MMR inchangé)"));
+            });
+        });
     }
 
     private void handleSetMmr(Player sender, String label, String[] args) {
@@ -273,24 +282,26 @@ public class EloSubCommand extends MGSubCommand {
         double mmr;
         try {
             mmr = Double.parseDouble(args[4]);
+            if (!Double.isFinite(mmr)) throw new NumberFormatException();
         } catch (NumberFormatException e) {
             sender.sendMessage(Plugin.getPrefix() + "§cValeur de MMR invalide.");
             return;
         }
 
-        plugin.getEloManager().setPlayerMmrAsync(targetName, game, mmr).thenAccept(optRating ->
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    if (!sender.isOnline()) return;
-                    if (!optRating.isPresent()) {
-                        sender.sendMessage(Plugin.getPrefix() + "§cJoueur §e" + targetName + " §cintrouvable en base de données.");
-                        return;
-                    }
-                    EloRating r = optRating.get();
-                    sender.sendMessage(String.format(Locale.US,
-                            "%s§aMMR caché %s §ade §f%s §adéfini à §e%.1f§a.",
-                            Plugin.getPrefix(), game.getPrefix(), targetName, r.getHiddenMmr()));
-                })
-        );
+        plugin.getEloManager().setPlayerMmrAsync(targetName, game, mmr).thenAccept(optRating -> {
+            if (!plugin.isEnabled()) return;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!sender.isOnline()) return;
+                if (!optRating.isPresent()) {
+                    sender.sendMessage(Plugin.getPrefix() + "§cImpossible de modifier le MMR de §e" + targetName + " §c(joueur introuvable ou erreur BDD).");
+                    return;
+                }
+                EloRating r = optRating.get();
+                sender.sendMessage(String.format(Locale.US,
+                        "%s§aMMR caché %s §ade §f%s §adéfini à §e%.1f§a.",
+                        Plugin.getPrefix(), game.getPrefix(), targetName, r.getHiddenMmr()));
+            });
+        });
     }
 
     @Nullable

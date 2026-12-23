@@ -40,6 +40,11 @@ public class SpecSubCommand extends MGSubCommand {
                 break;
 
             case "join":
+                GameState joinState = plugin.getGameManager().getCurrentState();
+                if (joinState != GameState.WAITING && joinState != GameState.STARTING) {
+                    player.sendMessage(Plugin.getPrefix() + "§cImpossible de passer spectateur en cours de partie.");
+                    return;
+                }
                 Optional<GamePlayer> optJoin = plugin.getGameManager().getPlayer(player);
                 if (!optJoin.isPresent()) {
                     player.sendMessage(Plugin.getPrefix() + "§cVous n'êtes dans aucune partie.");
@@ -86,7 +91,7 @@ public class SpecSubCommand extends MGSubCommand {
                     player.sendMessage(Plugin.getPrefix() + "§cUsage : /" + label + " spec " + action + " <joueur>");
                     return;
                 }
-                Player target = Bukkit.getPlayer(args[2]);
+                Player target = Bukkit.getPlayerExact(args[2]);
                 if (target == null) {
                     player.sendMessage(Plugin.getPrefix() + "§cJoueur introuvable.");
                     return;
@@ -97,6 +102,11 @@ public class SpecSubCommand extends MGSubCommand {
                     return;
                 }
                 GamePlayer gameTarget = optTarget.get();
+                GameState targetState = plugin.getGameManager().getCurrentState();
+                if (targetState != GameState.WAITING && targetState != GameState.STARTING) {
+                    player.sendMessage(Plugin.getPrefix() + "§cImpossible de modifier le statut spectateur en cours de partie.");
+                    return;
+                }
                 if (action.equals("add")) {
                     gameTarget.setSpectator(true);
                     plugin.getGameManager().processSpectator(gameTarget);

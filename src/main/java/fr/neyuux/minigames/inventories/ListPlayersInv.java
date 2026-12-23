@@ -15,10 +15,13 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 import java.util.List;
+import fr.neyuux.minigames.enums.GameState;
+import java.util.Collection;
 
 public class ListPlayersInv implements InventoryProvider {
 
     private final SmartInventory parent;
+    private int ticksSinceRefresh = 20;
 
     private ListPlayersInv(SmartInventory parent) {
         this.parent = parent;
@@ -43,10 +46,19 @@ public class ListPlayersInv implements InventoryProvider {
                     .setDisplayName("§cRetour")
                     .build(), ev -> parent.open(player)));
         }
+
+        this.ticksSinceRefresh = 20;
+        refreshPlayers(player, contents);
     }
 
     @Override
     public void update(Player player, InventoryContents contents) {
+        if (++this.ticksSinceRefresh < 20) return;
+        this.ticksSinceRefresh = 0;
+        refreshPlayers(player, contents);
+    }
+
+    private void refreshPlayers(Player viewer, InventoryContents contents) {
         // Nettoyage de la zone d'affichage avant réaffichage
         for (int r = 1; r <= 3; r++) {
             for (int c = 2; c <= 6; c++) {
@@ -55,7 +67,7 @@ public class ListPlayersInv implements InventoryProvider {
         }
 
         GameManager gm = Plugin.getInstance().getGameManager();
-        java.util.Collection<GamePlayer> players = gm.getPlayers();
+        Collection<GamePlayer> players = gm.getPlayers();
 
         int row = 1;
         int col = 2;
@@ -72,13 +84,22 @@ public class ListPlayersInv implements InventoryProvider {
                             " §8» §7Clic droit : §cBasculer Configurateur"
                     ).build(), ev -> {
                 if (ev.isLeftClick()) {
+                    GameState state = gm.getCurrentState();
+                    if (state == GameState.PLAYING
+                            || state == GameState.FINISHED) {
+                        viewer.sendMessage(Plugin.getPrefix() + "§cImpossible de changer le statut spectateur en cours de partie.");
+                        return;
+                    }
                     gp.setSpectator(!gp.isSpectator());
                     if (gp.isSpectator()) gm.processSpectator(gp);
                     else gm.processPlayer(gp);
+                    refreshPlayers(viewer, contents);
                 } else if (ev.isRightClick()) {
                     gp.setOp(!gp.isOp());
                     Player target = gp.getPlayer();
-                    if (target != null) {
+                    if (target != null && !gp.isSpectator()
+                            && (gm.getCurrentState() == GameState.WAITING
+                            || gm.getCurrentState() == GameState.STARTING)) {
                         OpComparatorItem comp = new OpComparatorItem();
                         if (gp.isOp()) {
                             target.getInventory().setItem(GameManager.CONFIG_ITEM_SLOT, comp.build());
@@ -88,6 +109,7 @@ public class ListPlayersInv implements InventoryProvider {
                         }
                         target.updateInventory();
                     }
+                    refreshPlayers(viewer, contents);
                 }
             }));
 

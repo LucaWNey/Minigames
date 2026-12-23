@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.*;
+import javax.annotation.Nullable;
 
 public class EloCalculator {
 
@@ -37,13 +38,17 @@ public class EloCalculator {
         int currentPlace = 1;
         for (List<UUID> group : ranking) {
             if (group == null || group.isEmpty()) continue;
+            int addedInGroup = 0;
             for (UUID uuid : group) {
                 if (uuid != null && !placements.containsKey(uuid)) {
                     placements.put(uuid, currentPlace);
                     allPlayers.add(uuid);
+                    addedInGroup++;
                 }
             }
-            currentPlace += group.size();
+            if (addedInGroup > 0) {
+                currentPlace += addedInGroup;
+            }
         }
 
         int n = allPlayers.size();
@@ -51,9 +56,6 @@ public class EloCalculator {
         if (n < 2) {
             return results;
         }
-
-        EloConfig.GameEloSettings settings = config.getGameSettings(gameId);
-        double playerCountMultiplier = computePlayerCountMultiplier(n, settings.getReferencePlayers());
 
         // MMR effectif utilisé pour le calcul (individuel ou moyen d'équipe)
         Map<UUID, Double> effectiveMmr = computeEffectiveMmrs(allPlayers, currentRatings, teamIds, teamBased);
@@ -123,7 +125,7 @@ public class EloCalculator {
     }
 
     /**
-     * Résout les rangs dynamiques THE_ONE (#1 + ex-æquo) et PARAGON (#2 à #6 + ex-æquo sur le 6e score)
+     * Résout les rangs dynamiques THE_ONE (#1..#theOneSlots + ex-æquo) et PARAGON (suivants jusqu'à paragonMaxSlots + ex-æquo)
      * à partir des candidats triés par rank_points décroissant.
      */
     public Map<UUID, RankTier> resolveDynamicTiers(List<RatingRepository.HighRankCandidate> sortedCandidates) {
@@ -143,11 +145,22 @@ public class EloCalculator {
             return overrides;
         }
 
-        // #1 (+ ex-æquo sur rank_points) -> THE_ONE
-        int topScore = eligible.get(0).getRankPoints();
+        // Top slots (+ ex-æquo sur le dernier score retenu) -> THE_ONE
+        int theOneMax = Math.max(1, config.getTheOneSlots());
+        int theOneCount = 0;
+        Integer lastTheOneScore = null;
         int index = 0;
-        while (index < eligible.size() && eligible.get(index).getRankPoints() == topScore) {
-            overrides.put(eligible.get(index).getPlayerUuid(), RankTier.THE_ONE);
+        while (index < eligible.size()) {
+            RatingRepository.HighRankCandidate candidate = eligible.get(index);
+            if (theOneCount < theOneMax) {
+                overrides.put(candidate.getPlayerUuid(), RankTier.THE_ONE);
+                lastTheOneScore = candidate.getRankPoints();
+                theOneCount++;
+            } else if (lastTheOneScore != null && candidate.getRankPoints() == lastTheOneScore) {
+                overrides.put(candidate.getPlayerUuid(), RankTier.THE_ONE);
+            } else {
+                break;
+            }
             index++;
         }
 
@@ -269,9 +282,9 @@ public class EloCalculator {
             String gameId,
             double perf,
             int playerCount,
-            @javax.annotation.Nullable Double explicitMmrDiff,
-            @javax.annotation.Nullable Integer currentPoints,
-            @javax.annotation.Nullable Double currentMmr
+            @Nullable Double explicitMmrDiff,
+            @Nullable Integer currentPoints,
+            @Nullable Double currentMmr
     ) {
         EloConfig.GameEloSettings settings = config.getGameSettings(gameId);
         double playerCountMultiplier = computePlayerCountMultiplier(playerCount, settings.getReferencePlayers());
@@ -315,10 +328,10 @@ public class EloCalculator {
         private final double rawMmrDiff;
         private final double clampedMmrDiff;
         private final int lpDelta;
-        @javax.annotation.Nullable private final Integer pointsBefore;
-        @javax.annotation.Nullable private final Integer pointsAfter;
-        @javax.annotation.Nullable private final Double mmrBefore;
-        @javax.annotation.Nullable private final Double mmrAfter;
+        @Nullable private final Integer pointsBefore;
+        @Nullable private final Integer pointsAfter;
+        @Nullable private final Double mmrBefore;
+        @Nullable private final Double mmrAfter;
         private final double mmrDelta;
     }
 

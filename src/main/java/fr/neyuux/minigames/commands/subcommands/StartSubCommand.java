@@ -24,7 +24,11 @@ public class StartSubCommand extends MGSubCommand {
             return;
         }
 
-        plugin.getGameManager().setCurrentState(GameState.STARTING);
+        if (!plugin.getGameManager().getGameClass().canStart()) {
+            player.sendMessage(Plugin.getPrefix() + "§cLes conditions ne sont pas réunies pour démarrer la partie.");
+            return;
+        }
+
         plugin.getGameManager().startGame();
     }
 }

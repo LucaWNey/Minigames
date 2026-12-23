@@ -69,7 +69,6 @@ public class TeamSubCommand extends MGSubCommand {
                     player.sendMessage(Plugin.getPrefix() + "§cÉquipe introuvable.");
                     return;
                 }
-                teamToRemove.get().leaveAll();
                 teamManager.removeTeam(teamToRemove.get());
                 player.sendMessage(Plugin.getPrefix() + "§cÉquipe supprimée.");
                 break;
@@ -79,7 +78,7 @@ public class TeamSubCommand extends MGSubCommand {
                     player.sendMessage(Plugin.getPrefix() + "§cUsage : /" + label + " team add <joueur> <couleur>");
                     return;
                 }
-                Player targetAdd = Bukkit.getPlayer(args[2]);
+                Player targetAdd = Bukkit.getPlayerExact(args[2]);
                 if (targetAdd == null) {
                     player.sendMessage(Plugin.getPrefix() + "§cJoueur introuvable.");
                     return;
@@ -90,7 +89,6 @@ public class TeamSubCommand extends MGSubCommand {
                     player.sendMessage(Plugin.getPrefix() + "§cJoueur ou équipe introuvable.");
                     return;
                 }
-                if (gpAdd.get().getTeam() != null) gpAdd.get().getTeam().leave(gpAdd.get());
                 teamAdd.get().join(gpAdd.get());
                 break;
 
@@ -99,7 +97,7 @@ public class TeamSubCommand extends MGSubCommand {
                     player.sendMessage(Plugin.getPrefix() + "§cUsage : /" + label + " team leave <joueur>");
                     return;
                 }
-                Player targetLeave = Bukkit.getPlayer(args[2]);
+                Player targetLeave = Bukkit.getPlayerExact(args[2]);
                 if (targetLeave == null) {
                     player.sendMessage(Plugin.getPrefix() + "§cJoueur introuvable.");
                     return;
@@ -110,7 +108,6 @@ public class TeamSubCommand extends MGSubCommand {
                     return;
                 }
                 gpLeave.get().getTeam().leave(gpLeave.get());
-                gpLeave.get().setTeam(null);
                 break;
 
             default:

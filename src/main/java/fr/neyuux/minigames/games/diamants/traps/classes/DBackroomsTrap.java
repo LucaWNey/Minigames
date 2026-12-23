@@ -5,6 +5,7 @@ import fr.neyuux.minigames.games.diamants.DPlayer;
 import fr.neyuux.minigames.games.diamants.Expedition;
 import fr.neyuux.minigames.games.diamants.rooms.DRoom;
 import fr.neyuux.minigames.games.diamants.traps.DAbstractFatalTrap;
+import fr.neyuux.minigames.utils.LocationUtils;
 import fr.neyuux.minigames.utils.PacketEnderman;
 import org.bukkit.Bukkit;
 import org.bukkit.EntityEffect;
@@ -225,10 +226,7 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
     }
 
     private Vector rotateY(Vector v, double degrees) {
-        double rad = Math.toRadians(degrees);
-        double cos = Math.cos(rad);
-        double sin = Math.sin(rad);
-        return new Vector(v.getX() * cos - v.getZ() * sin, 0, v.getX() * sin + v.getZ() * cos);
+        return LocationUtils.rotateY(v, degrees);
     }
 
     @Override
@@ -239,11 +237,7 @@ public class DBackroomsTrap extends DAbstractFatalTrap {
             this.stalker.destroy();
             this.stalker = null;
         }
-        Set<UUID> toRestore = new HashSet<>(this.affectedPlayers);
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            toRestore.add(online.getUniqueId());
-        }
-        for (UUID uuid : toRestore) {
+        for (UUID uuid : this.affectedPlayers) {
             Player p = Bukkit.getPlayer(uuid);
             if (p != null && p.isOnline()) {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false), true);

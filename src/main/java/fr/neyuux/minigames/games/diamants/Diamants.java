@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import fr.neyuux.minigames.games.diamants.traps.DTrapManager;
 
 @Getter
 public class Diamants extends GameClass implements Teams {
@@ -27,6 +28,8 @@ public class Diamants extends GameClass implements Teams {
     public static final DiamantsConfiguration CONFIG = new DiamantsConfiguration();
 
     private DiamantsGame currentGame;
+    private final DTrapManager debugTrapManager =
+            new DTrapManager();
 
     @Override
     public Games getGameEnum() {
@@ -59,6 +62,7 @@ public class Diamants extends GameClass implements Teams {
 
     @Override
     public void onDisable() {
+        debugTrapManager.cleanupCurrentTrap();
     }
 
     @Override
@@ -68,17 +72,19 @@ public class Diamants extends GameClass implements Teams {
 
     @Override
     public boolean canStart() {
-        return !gameManager.getPlayingPlayers().isEmpty();
+        return !gameManager.getPlayingPlayers().isEmpty() && !CONFIG.getDefaultDeck().isEmpty();
     }
 
     @Override
     public void start() {
+        debugTrapManager.cleanupCurrentTrap();
         currentGame = new DiamantsGame(this);
         currentGame.start();
     }
 
     @Override
     public void stop() {
+        debugTrapManager.cleanupCurrentTrap();
         if (currentGame != null) {
             currentGame.forceStop();
             currentGame = null;
@@ -190,24 +196,13 @@ public class Diamants extends GameClass implements Teams {
             } else {
                 lines.add("§fDangers (§c" + exp.getDangersThisExpedition().size() + "§f) :");
                 for (DangerCard danger : exp.getDangersThisExpedition()) {
-                    lines.add(" §8• §c" + formatDangerName(danger.getCardType()));
+                    lines.add(" §8• §c" + danger.getCardType().getDisplayName());
                 }
             }
         }
 
         lines.add("");
         return lines;
-    }
-
-    private String formatDangerName(DangerCard.DangerCardType type) {
-        switch (type) {
-            case ARAIGNEE: return "Araignée";
-            case DERZERK: return "Derzerk";
-            case POULET: return "Poulet";
-            case TNT_RUN: return "TNT Run";
-            case BACKROOM: return "Backroom";
-            default: return type.name();
-        }
     }
 
     @Override

@@ -17,6 +17,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.lang.reflect.Field;
+import java.util.logging.Level;
+import org.bukkit.command.SimpleCommandMap;
+import java.util.Map;
 
 public abstract class MGCommand implements TabExecutor {
 
@@ -55,8 +59,28 @@ public abstract class MGCommand implements TabExecutor {
         this.subCommands = new ArrayList<>();
     }
 
+    private CommandProvider registeredProvider;
+
     public void registerCommand(@NonNull CommandMap commandMap) {
-        commandMap.register("minigames", new CommandProvider(this));
+        this.registeredProvider = new CommandProvider(this);
+        commandMap.register("minigames", this.registeredProvider);
+    }
+
+    @SuppressWarnings("unchecked")
+    public void unregisterCommand(@NonNull CommandMap commandMap) {
+        if (this.registeredProvider == null) return;
+        try {
+            Field field = SimpleCommandMap.class.getDeclaredField("knownCommands");
+            field.setAccessible(true);
+            Map<String, Command> knownCommands = (Map<String, Command>) field.get(commandMap);
+            if (knownCommands != null) {
+                knownCommands.entrySet().removeIf(entry -> entry.getValue() == this.registeredProvider);
+            }
+        } catch (ReflectiveOperationException e) {
+            plugin.getLogger().log(Level.WARNING, "[Commands] Impossible de désenregistrer /" + getName(), e);
+        }
+        this.registeredProvider.unregister(commandMap);
+        this.registeredProvider = null;
     }
 
     public void addSubCommand(MGSubCommand subCommand) {
@@ -116,7 +140,7 @@ public abstract class MGCommand implements TabExecutor {
     @NonNull
     protected Optional<MGSubCommand> getSubCommand(String subCommandName) {
         return this.subCommands.stream()
-                .filter(subCommand -> subCommand.getName().equalsIgnoreCase(subCommandName))
+                .filter(subCommand -> subCommand.matches(subCommandName))
                 .findAny();
     }
 
