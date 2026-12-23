@@ -28,6 +28,9 @@ public abstract class GameClass {
 
     public abstract boolean canStart();
 
+    /** Message d'erreur explicite si {@link #canStart()} retourne {@code false} (ou {@code null}). */
+    public String getStartBlockReason() { return null; }
+
     public abstract void start();
 
     public abstract void stop();

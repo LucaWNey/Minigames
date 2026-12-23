@@ -8,6 +8,7 @@ import fr.neyuux.minigames.tasks.WaitTask;
 import fr.neyuux.minigames.teams.GameTeam;
 import fr.neyuux.minigames.teams.GameTeamColor;
 import fr.neyuux.minigames.teams.TeamManager;
+import fr.neyuux.minigames.utils.PotionAttackDamageNerf;
 import fr.neyuux.minigames.utils.Title;
 import lombok.Getter;
 import lombok.Setter;
@@ -57,6 +58,7 @@ public class GameManager {
         this.cancelStart();
         this.gameClass.stop();
         this.gameClass.onDisable();
+        PotionAttackDamageNerf.reset();
 
         this.activeListeners.forEach(GameListener::unregister);
         this.activeListeners.clear();
@@ -300,7 +302,7 @@ public class GameManager {
                 .filter(gp -> !gp.isSpectator() && gp.isOnline())
                 .map(gp -> gp.getPlayer().getLocation())
                 .findAny()
-                .orElse(this.currentGame.getSpawnLocation(Plugin.getInstance().getWorld())));
+                .orElse(this.currentGame.getSpawnLocation()));
 
         Plugin.getInstance().getChatManager().syncPlayer(player);
 
@@ -348,7 +350,7 @@ public class GameManager {
 
         player.setGameMode(GameMode.ADVENTURE);
         if (teleport) {
-            Location spawn = this.currentGame.getSpawnLocation(Plugin.getInstance().getWorld());
+            Location spawn = this.currentGame.getSpawnLocation();
             player.teleport(spawn);
         }
 

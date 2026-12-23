@@ -1,5 +1,6 @@
 package fr.neyuux.minigames.commands.subcommands;
 
+import fr.neyuux.minigames.GameClass;
 import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.commands.builder.MGCommand;
 import fr.neyuux.minigames.commands.builder.MGSubCommand;
@@ -15,7 +16,8 @@ public class StartSubCommand extends MGSubCommand {
 
     @Override
     public void executeCommand(@NonNull Player player, @NonNull String label, @NonNull String[] args) {
-        if (plugin.getGameManager().getGameClass() == null) {
+        GameClass gameClass = plugin.getGameManager().getGameClass();
+        if (gameClass == null) {
             player.sendMessage(Plugin.getPrefix() + "§cAucun jeu n'est actuellement chargé.");
             return;
         }
@@ -23,9 +25,9 @@ public class StartSubCommand extends MGSubCommand {
             player.sendMessage(Plugin.getPrefix() + "§cLa partie est déjà en cours de lancement ou démarrée.");
             return;
         }
-
-        if (!plugin.getGameManager().getGameClass().canStart()) {
-            player.sendMessage(Plugin.getPrefix() + "§cLes conditions ne sont pas réunies pour démarrer la partie.");
+        if (!gameClass.canStart()) {
+            String reason = gameClass.getStartBlockReason();
+            player.sendMessage(Plugin.getPrefix() + "§c" + (reason != null ? reason : "Impossible de démarrer la partie pour le moment."));
             return;
         }
 

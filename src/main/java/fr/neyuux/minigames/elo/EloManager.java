@@ -215,16 +215,13 @@ public class EloManager {
         List<RatingRepository.RatingRow> ratingsToSave = new ArrayList<>();
         List<MatchRepository.MatchPlayerInsert> matchPlayersToSave = new ArrayList<>();
 
-        boolean applyElo = record.isRanked();
+        boolean hasEnoughOpponents = record.isTeamBased()
+                ? countDistinctTeams(record, currentRatings.keySet()) >= 2
+                : currentRatings.size() >= 2;
+        boolean applyElo = record.isRanked() && hasEnoughOpponents;
 
         if (applyElo) {
-            Map<UUID, EloCalculator.CalculationResult> calcResults = calculator.calculate(
-                    gameId,
-                    record.getRanking(),
-                    currentRatings,
-                    record.getTeamIds(),
-                    record.isTeamBased()
-            );
+            Map<UUID, EloCalculator.CalculationResult> calcResults = calculator.calculate(record, currentRatings);
 
             for (EloCalculator.CalculationResult res : calcResults.values()) {
                 UUID uuid = res.getPlayerUuid();
@@ -277,32 +274,27 @@ public class EloManager {
             }
 
         } else {
-            // Partie non classée : on enregistre uniquement l'historique sans toucher à l'Elo
-            Set<UUID> seen = new HashSet<>();
-            int place = 1;
-            for (List<UUID> group : record.getRanking()) {
-                if (group == null || group.isEmpty()) continue;
-                int addedInGroup = 0;
-                for (UUID uuid : group) {
-                    if (uuid == null || !seen.add(uuid)) continue;
-                    EloRating current = currentRatings.get(uuid);
-                    if (current == null) continue;
-                    matchPlayersToSave.add(new MatchRepository.MatchPlayerInsert(
-                            uuid,
-                            place,
-                            record.getTeamId(uuid),
-                            current.getRankPoints(),
-                            current.getRankPoints(),
-                            0,
-                            current.getHiddenMmr(),
-                            current.getHiddenMmr(),
-                            record.getPlayerStatsJson(uuid)
-                    ));
-                    addedInGroup++;
-                }
-                if (addedInGroup > 0) {
-                    place += addedInGroup;
-                }
+            // Partie non classée ou sans assez d'équipes adverses : on enregistre uniquement l'historique sans toucher à l'Elo
+            Map<UUID, Integer> placements = EloCalculator.computePlacements(
+                    record.getRanking(),
+                    record.getTeamIds(),
+                    record.isTeamBased()
+            );
+            for (Map.Entry<UUID, Integer> entry : placements.entrySet()) {
+                UUID uuid = entry.getKey();
+                EloRating current = currentRatings.get(uuid);
+                if (current == null) continue;
+                matchPlayersToSave.add(new MatchRepository.MatchPlayerInsert(
+                        uuid,
+                        entry.getValue(),
+                        record.getTeamId(uuid),
+                        current.getRankPoints(),
+                        current.getRankPoints(),
+                        0,
+                        current.getHiddenMmr(),
+                        current.getHiddenMmr(),
+                        record.getPlayerStatsJson(uuid)
+                ));
             }
         }
 
@@ -596,6 +588,14 @@ public class EloManager {
                 }
             }
         });
+    }
+
+    private int countDistinctTeams(MatchRecord record, Set<UUID> participants) {
+        Set<String> teams = new HashSet<>();
+        for (UUID uuid : participants) {
+            teams.add(TeamPerformanceCalculator.resolveTeamKey(uuid, record.getTeamIds()));
+        }
+        return teams.size();
     }
 
     private Logger getLogger() {

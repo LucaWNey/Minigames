@@ -43,9 +43,14 @@ elo:
   default-reference-players: 6
   player-count-factor: 0.4
   player-count-max-delta: 0.20
+  team-size-mmr-handicap: 200.0
 
   games:
     DIAMANTS:
       lp-base-gain: 100.0
       lp-base-loss: 100.0
       reference-players: 5
+    PVPKITS:
+      lp-base-gain: 60.0
+      lp-base-loss: 60.0
+      reference-players: 6

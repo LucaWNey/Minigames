@@ -43,6 +43,7 @@ public class EloConfig {
     private final int defaultReferencePlayers;
     private final double playerCountFactor;
     private final double playerCountMaxDelta;
+    private final double teamSizeMmrHandicap;
     private final Map<String, GameEloSettings> gameSettings = new HashMap<>();
 
     /**
@@ -80,6 +81,7 @@ public class EloConfig {
         this.defaultReferencePlayers = 6;
         this.playerCountFactor = 0.4;
         this.playerCountMaxDelta = 0.20;
+        this.teamSizeMmrHandicap = 200.0;
     }
 
     public EloConfig(FileConfiguration config) {
@@ -114,6 +116,7 @@ public class EloConfig {
         this.defaultReferencePlayers = config.getInt("elo.default-reference-players", 6);
         this.playerCountFactor = config.getDouble("elo.player-count-factor", 0.4);
         this.playerCountMaxDelta = config.getDouble("elo.player-count-max-delta", 0.20);
+        this.teamSizeMmrHandicap = config.getDouble("elo.team-size-mmr-handicap", 200.0);
 
         ConfigurationSection gamesSection = config.getConfigurationSection("elo.games");
         if (gamesSection != null) {

@@ -21,6 +21,8 @@ public class MatchRecord {
     private final Map<UUID, String> teamIds;
     private final Map<String, Object> metadata;
     private final Map<UUID, Map<String, Object>> playerStats;
+    @Nullable
+    private final PerformanceCalculator performanceCalculator;
 
     private MatchRecord(Builder builder) {
         this.game = builder.game;
@@ -32,10 +34,18 @@ public class MatchRecord {
         this.teamIds = builder.teamIds;
         this.metadata = builder.metadata;
         this.playerStats = builder.playerStats;
+        this.performanceCalculator = builder.performanceCalculator;
     }
 
     public static Builder builder(Games game, List<List<UUID>> ranking) {
         return new Builder(game, ranking);
+    }
+
+    public PerformanceCalculator resolvePerformanceCalculator() {
+        if (this.performanceCalculator != null) {
+            return this.performanceCalculator;
+        }
+        return this.teamBased ? TeamPerformanceCalculator.INSTANCE : FfaPerformanceCalculator.INSTANCE;
     }
 
     public int getDurationSeconds() {
@@ -82,6 +92,8 @@ public class MatchRecord {
         private final Map<UUID, String> teamIds = new HashMap<>();
         private final Map<String, Object> metadata = new LinkedHashMap<>();
         private final Map<UUID, Map<String, Object>> playerStats = new HashMap<>();
+        @Nullable
+        private PerformanceCalculator performanceCalculator;
 
         private Builder(Games game, List<List<UUID>> ranking) {
             this.game = Objects.requireNonNull(game, "game");
@@ -95,6 +107,11 @@ public class MatchRecord {
 
         public Builder teamBased(boolean teamBased) {
             this.teamBased = teamBased;
+            return this;
+        }
+
+        public Builder performanceCalculator(@Nullable PerformanceCalculator performanceCalculator) {
+            this.performanceCalculator = performanceCalculator;
             return this;
         }
 

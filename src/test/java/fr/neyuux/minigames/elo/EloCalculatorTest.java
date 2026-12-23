@@ -133,7 +133,7 @@ class EloCalculatorTest {
         assertEquals(mmrDeltaA1, mmrDeltaA2, 1e-6);
         assertEquals(1, results.get(a1).getPlacement());
         assertEquals(1, results.get(a2).getPlacement());
-        assertEquals(3, results.get(b1).getPlacement());
+        assertEquals(2, results.get(b1).getPlacement());
     }
 
     @Test

@@ -16,6 +16,27 @@ public class EloCalculator {
     }
 
     /**
+     * Calcule les nouveaux ratings et deltas à partir d'un {@link MatchRecord} en utilisant sa stratégie
+     * de {@link PerformanceCalculator} (par défaut {@link TeamPerformanceCalculator} si par équipes,
+     * sinon {@link FfaPerformanceCalculator}).
+     */
+    public Map<UUID, CalculationResult> calculate(MatchRecord record, Map<UUID, EloRating> currentRatings) {
+        if (record == null || record.getGame() == null) {
+            return Collections.emptyMap();
+        }
+        Map<UUID, Double> perfs = record.resolvePerformanceCalculator().calculate(record, currentRatings, config);
+        return calculate(
+                record.getGame().name(),
+                record.getRanking(),
+                currentRatings,
+                record.getTeamIds(),
+                record.isTeamBased(),
+                record.getGame().isHasPodiums(),
+                perfs
+        );
+    }
+
+    /**
      * Calcule les nouveaux ratings et deltas pour une partie FFA / 1v1 / Équipes avec gestion des ex-æquo.
      *
      * @param gameId         identifiant du jeu
@@ -32,24 +53,26 @@ public class EloCalculator {
             Map<UUID, String> teamIds,
             boolean teamBased
     ) {
-        Map<UUID, Integer> placements = new LinkedHashMap<>();
-        List<UUID> allPlayers = new ArrayList<>();
+        Map<UUID, Double> perfs = teamBased
+                ? TeamPerformanceCalculator.INSTANCE.calculate(ranking, currentRatings, teamIds, config)
+                : FfaPerformanceCalculator.INSTANCE.calculate(ranking, currentRatings, config);
+        return calculate(gameId, ranking, currentRatings, teamIds, teamBased, true, perfs);
+    }
 
-        int currentPlace = 1;
-        for (List<UUID> group : ranking) {
-            if (group == null || group.isEmpty()) continue;
-            int addedInGroup = 0;
-            for (UUID uuid : group) {
-                if (uuid != null && !placements.containsKey(uuid)) {
-                    placements.put(uuid, currentPlace);
-                    allPlayers.add(uuid);
-                    addedInGroup++;
-                }
-            }
-            if (addedInGroup > 0) {
-                currentPlace += addedInGroup;
-            }
-        }
+    /**
+     * Calcule les nouveaux ratings et deltas à partir de performances déjà calculées (bornées dans [-1.0, +1.0]).
+     */
+    public Map<UUID, CalculationResult> calculate(
+            String gameId,
+            List<List<UUID>> ranking,
+            Map<UUID, EloRating> currentRatings,
+            Map<UUID, String> teamIds,
+            boolean teamBased,
+            boolean hasPodiums,
+            Map<UUID, Double> perfs
+    ) {
+        Map<UUID, Integer> placements = computePlacements(ranking, teamIds, teamBased);
+        List<UUID> allPlayers = new ArrayList<>(placements.keySet());
 
         int n = allPlayers.size();
         Map<UUID, CalculationResult> results = new LinkedHashMap<>();
@@ -57,41 +80,15 @@ public class EloCalculator {
             return results;
         }
 
-        // MMR effectif utilisé pour le calcul (individuel ou moyen d'équipe)
-        Map<UUID, Double> effectiveMmr = computeEffectiveMmrs(allPlayers, currentRatings, teamIds, teamBased);
-
         for (UUID uuid : allPlayers) {
             EloRating before = currentRatings.get(uuid);
             if (before == null) continue;
 
             int myPlace = placements.get(uuid);
-            double myEffMmr = effectiveMmr.get(uuid);
-
-            double sumDelta = 0.0;
-            int opponentCount = 0;
-
-            for (UUID other : allPlayers) {
-                if (uuid.equals(other)) continue;
-                if (teamBased && sameTeam(uuid, other, teamIds)) continue;
-
-                int otherPlace = placements.get(other);
-                double actualScore;
-                if (myPlace < otherPlace) {
-                    actualScore = 1.0;
-                } else if (myPlace == otherPlace) {
-                    actualScore = 0.5;
-                } else {
-                    actualScore = 0.0;
-                }
-
-                double otherEffMmr = effectiveMmr.get(other);
-                double expectedScore = 1.0 / (1.0 + Math.pow(10.0, (otherEffMmr - myEffMmr) / config.getEloScale()));
-
-                sumDelta += (actualScore - expectedScore);
-                opponentCount++;
-            }
-
-            double perf = (opponentCount > 0) ? (sumDelta / opponentCount) : 0.0;
+            double rawPerf = (perfs != null && perfs.containsKey(uuid) && perfs.get(uuid) != null)
+                    ? perfs.get(uuid)
+                    : 0.0;
+            double perf = clamp(rawPerf, -1.0, 1.0);
 
             // 1. Mise à jour du MMR caché
             double k = resolveKFactor(before.getGamesPlayed(), before.getHiddenMmr());
@@ -114,7 +111,7 @@ public class EloCalculator {
             if (myPlace == 1) {
                 after.setWins(before.getWins() + 1);
             }
-            if (myPlace <= 3) {
+            if (hasPodiums && myPlace <= 3) {
                 after.setPodiums(before.getPodiums() + 1);
             }
 
@@ -122,6 +119,43 @@ public class EloCalculator {
         }
 
         return results;
+    }
+
+    /**
+     * Calcule les placements de chaque joueur.
+     * En mode par équipes, le placement s'incrémente par équipe distincte (#1, #2, #3...)
+     * quelle que soit la taille des équipes.
+     */
+    public static Map<UUID, Integer> computePlacements(
+            List<List<UUID>> ranking,
+            Map<UUID, String> teamIds,
+            boolean teamBased
+    ) {
+        Map<UUID, Integer> placements = new LinkedHashMap<>();
+        if (ranking == null) {
+            return placements;
+        }
+
+        int currentPlace = 1;
+        for (List<UUID> group : ranking) {
+            if (group == null || group.isEmpty()) continue;
+
+            int addedPlayers = 0;
+            Set<String> groupTeams = new HashSet<>();
+            for (UUID uuid : group) {
+                if (uuid == null || placements.containsKey(uuid)) continue;
+                placements.put(uuid, currentPlace);
+                addedPlayers++;
+                if (teamBased) {
+                    groupTeams.add(TeamPerformanceCalculator.resolveTeamKey(uuid, teamIds));
+                }
+            }
+
+            if (addedPlayers > 0) {
+                currentPlace += teamBased ? groupTeams.size() : addedPlayers;
+            }
+        }
+        return placements;
     }
 
     /**
@@ -201,56 +235,6 @@ public class EloCalculator {
                 -config.getPlayerCountMaxDelta(),
                 config.getPlayerCountMaxDelta());
         return 1.0 + delta;
-    }
-
-    private Map<UUID, Double> computeEffectiveMmrs(
-            List<UUID> players,
-            Map<UUID, EloRating> ratings,
-            Map<UUID, String> teamIds,
-            boolean teamBased
-    ) {
-        Map<UUID, Double> result = new HashMap<>();
-        if (!teamBased || teamIds == null || teamIds.isEmpty()) {
-            for (UUID uuid : players) {
-                EloRating r = ratings.get(uuid);
-                result.put(uuid, r != null ? r.getHiddenMmr() : config.getStartHiddenMmr());
-            }
-            return result;
-        }
-
-        Map<String, List<Double>> teamMmrs = new HashMap<>();
-        for (UUID uuid : players) {
-            String teamId = teamIds.get(uuid);
-            EloRating r = ratings.get(uuid);
-            double mmr = r != null ? r.getHiddenMmr() : config.getStartHiddenMmr();
-            if (teamId != null) {
-                teamMmrs.computeIfAbsent(teamId, k -> new ArrayList<>()).add(mmr);
-            }
-        }
-
-        Map<String, Double> teamAvg = new HashMap<>();
-        for (Map.Entry<String, List<Double>> entry : teamMmrs.entrySet()) {
-            double sum = 0.0;
-            for (double v : entry.getValue()) sum += v;
-            teamAvg.put(entry.getKey(), sum / entry.getValue().size());
-        }
-
-        for (UUID uuid : players) {
-            String teamId = teamIds.get(uuid);
-            if (teamId != null && teamAvg.containsKey(teamId)) {
-                result.put(uuid, teamAvg.get(teamId));
-            } else {
-                EloRating r = ratings.get(uuid);
-                result.put(uuid, r != null ? r.getHiddenMmr() : config.getStartHiddenMmr());
-            }
-        }
-        return result;
-    }
-
-    private boolean sameTeam(UUID a, UUID b, Map<UUID, String> teamIds) {
-        if (teamIds == null) return false;
-        String ta = teamIds.get(a);
-        return ta != null && ta.equals(teamIds.get(b));
     }
 
     private double clamp(double value, double min, double max) {

@@ -9,16 +9,19 @@ import fr.neyuux.minigames.elo.EloDisplayManager;
 import fr.neyuux.minigames.elo.EloManager;
 import fr.neyuux.minigames.games.diamants.commands.builder.DiamantsCommand;
 import fr.neyuux.minigames.games.diamants.simulation.DiamantsSimulationStorage;
+import fr.neyuux.minigames.games.pvpkits.commands.builder.PvPKitsCommand;
 import fr.neyuux.minigames.items.CustomItemListener;
 import fr.neyuux.minigames.listeners.GlobalListener;
 import fr.neyuux.minigames.utils.HeldItemHider;
 import fr.neyuux.minigames.utils.NMSUtils;
+import fr.neyuux.minigames.utils.PotionAttackDamageNerf;
 import io.github.pr0methean.betterrandom.prng.Pcg64Random;
 import io.github.pr0methean.betterrandom.seed.SecureRandomSeedGenerator;
 import lombok.Getter;
 import lombok.NonNull;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
+import org.bukkit.WorldCreator;
 import org.bukkit.command.CommandMap;
 import org.bukkit.craftbukkit.v1_8_R3.CraftServer;
 import org.bukkit.entity.Player;
@@ -63,6 +66,12 @@ public class Plugin extends JavaPlugin {
                 this.getGameDataFolder(Games.DIAMANTS),
                 this.getLogger()
         );
+
+        try {
+            PotionAttackDamageNerf.install(this.getLogger());
+        } catch (ReflectiveOperationException e) {
+            this.getLogger().log(Level.SEVERE, "[NMS] Impossible d'installer le patch dynamique de la Force.", e);
+        }
 
         DatabaseConfig dbConfig = new DatabaseConfig(this.getConfig());
         this.databaseManager = new DatabaseManager(dbConfig, this.getLogger());
@@ -115,6 +124,7 @@ public class Plugin extends JavaPlugin {
         if (this.gameManager != null && this.gameManager.getGameClass() != null) {
             this.gameManager.closeGame();
         }
+        PotionAttackDamageNerf.reset();
         HeldItemHider.clear();
         HeldItemHider.uninjectAll();
         if (this.scoreboardManager != null) {
@@ -138,6 +148,32 @@ public class Plugin extends JavaPlugin {
         }
         super.onDisable();
         INSTANCE = null;
+    }
+
+    /**
+     * Retourne un monde chargé par son nom, ou le charge depuis le disque s'il existe.
+     * Repli sécurisé sur {@link #world} si le dossier du monde est absent.
+     */
+    public World getOrLoadWorld(String worldName) {
+        if (worldName == null || worldName.isEmpty() || worldName.equals(WORLD_NAME)) {
+            return this.world;
+        }
+
+        World existing = Bukkit.getWorld(worldName);
+        if (existing != null) {
+            return existing;
+        }
+
+        File worldFolder = new File(Bukkit.getWorldContainer(), worldName);
+        if (worldFolder.isDirectory()) {
+            World loaded = new WorldCreator(worldName).createWorld();
+            if (loaded != null) {
+                return loaded;
+            }
+        }
+
+        this.getLogger().warning("Le monde '" + worldName + "' est introuvable ! Utilisation de '" + this.world.getName() + "'.");
+        return this.world;
     }
 
     public static Plugin getInstance() {
@@ -190,6 +226,10 @@ public class Plugin extends JavaPlugin {
         DiamantsCommand diamantsCmd = new DiamantsCommand(this);
         diamantsCmd.registerCommand(commandMap);
         this.registeredCommands.add(diamantsCmd);
+
+        PvPKitsCommand pvpkitsCmd = new PvPKitsCommand(this);
+        pvpkitsCmd.registerCommand(commandMap);
+        this.registeredCommands.add(pvpkitsCmd);
     }
 
 

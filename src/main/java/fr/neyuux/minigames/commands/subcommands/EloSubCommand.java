@@ -127,13 +127,20 @@ public class EloSubCommand extends MGSubCommand {
         RankDisplay current = eloManager.resolveRank(profile.getPlayerUuid(), gameId, rating.getRankPoints());
         RankDisplay peak = RankDisplay.resolve(rating.getPeakPoints(), config, null);
 
+        Games game = parseConcreteGame(gameId);
+        boolean showPodiums = (game == null) || game.isHasPodiums();
+
         viewer.sendMessage("§8§m----------------------------------------");
         viewer.sendMessage(Plugin.getPrefix() + "§6§lElo " + formatGameTitle(gameId) + " §8- §f" + profile.getLastName());
         viewer.sendMessage(" §8• §fRang actuel §8: " + current.formatFull());
         viewer.sendMessage(" §8• §fPic d'Elo §8: " + peak.formatFull());
-        viewer.sendMessage(String.format(Locale.US,
-                " §8• §fParties §8: §e%d §8| §fVictoires §8: §a%d §7(%.1f%%) §8| §fPodiums §8: §6%d",
-                rating.getGamesPlayed(), rating.getWins(), rating.getWinRate(), rating.getPodiums()));
+        String statsLine = String.format(Locale.US,
+                " §8• §fParties §8: §e%d §8| §fVictoires §8: §a%d §7(%.1f%%)",
+                rating.getGamesPlayed(), rating.getWins(), rating.getWinRate());
+        if (showPodiums) {
+            statsLine += String.format(Locale.US, " §8| §fPodiums §8: §6%d", rating.getPodiums());
+        }
+        viewer.sendMessage(statsLine);
         viewer.sendMessage("§8§m----------------------------------------");
     }
 
