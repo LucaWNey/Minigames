@@ -99,10 +99,11 @@ public class ScoreboardManager {
 
         return Arrays.asList(
                 "",
-                "§fJeu : §eLobby",
-                "§fJoueurs : §a" + Bukkit.getOnlinePlayers().size(),
-                "§fRang : " + rank,
+                "§fGlobal : " + rank,
                 "",
+                "§fJoueurs : §a" + Bukkit.getOnlinePlayers().size(),
+                "",
+                "§8§m------------------",
                 "§7§oMap by §c§l§oNeyuux_"
         );
     }

@@ -8,6 +8,7 @@ import org.bukkit.craftbukkit.v1_8_R3.entity.CraftEntity;
 import org.bukkit.craftbukkit.v1_8_R3.entity.CraftLivingEntity;
 import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
 import org.bukkit.craftbukkit.v1_8_R3.inventory.CraftItemStack;
+import org.bukkit.craftbukkit.v1_8_R3.util.CraftChatMessage;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -257,16 +258,24 @@ public final class NMSUtils {
         if (player == null || !player.isOnline()) return;
 
         PacketPlayOutPlayerListHeaderFooter packet = new PacketPlayOutPlayerListHeaderFooter(
-                new ChatComponentText(header != null ? header : "")
+                toTabComponent(header)
         );
         if (TAB_FOOTER_FIELD != null) {
             try {
-                TAB_FOOTER_FIELD.set(packet, new ChatComponentText(footer != null ? footer : ""));
+                TAB_FOOTER_FIELD.set(packet, toTabComponent(footer));
             } catch (IllegalAccessException e) {
                 Bukkit.getLogger().log(Level.SEVERE, "[NMSUtils] Impossible de définir le footer du tablist", e);
             }
         }
         sendPacket(player, packet);
+    }
+
+    private static IChatBaseComponent toTabComponent(@Nullable String text) {
+        if (text == null || text.isEmpty()) {
+            return new ChatComponentText("");
+        }
+        IChatBaseComponent[] components = CraftChatMessage.fromString(text, true);
+        return (components.length > 0 && components[0] != null) ? components[0] : new ChatComponentText(text);
     }
 
     public static void setNoAI(LivingEntity entity, boolean noAI) {

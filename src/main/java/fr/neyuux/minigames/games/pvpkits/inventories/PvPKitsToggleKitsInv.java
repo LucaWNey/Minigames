@@ -9,6 +9,7 @@ import fr.neyuux.minigames.games.pvpkits.kits.KitType;
 import fr.neyuux.minigames.items.CustomItemStack;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemFlag;
 
 public class PvPKitsToggleKitsInv implements InventoryProvider {
 
@@ -35,8 +36,13 @@ public class PvPKitsToggleKitsInv implements InventoryProvider {
             int col = type.getMenuSlot() % 9;
             contents.set(row, col, ClickableItem.of(
                     new CustomItemStack(type.getIcon(), 1)
-                            .setDisplayName(type.getDisplayName() + " §8: " + (enabled ? "§aActivé" : "§cDésactivé"))
-                            .setLore("§7Cliquer pour " + (enabled ? "§cdésactiver" : "§aactiver") + "§7.")
+                            .setDisplayName(type.getDisplayName())
+                            .setLore(
+                                    " §8§l| §fStatut : " + (enabled ? "§aActivé" : "§cDésactivé"),
+                                    "",
+                                    " §8» §7Cliquer pour " + (enabled ? "§cdésactiver" : "§aactiver")
+                            )
+                            .addItemFlags(ItemFlag.HIDE_ATTRIBUTES)
                             .build(),
                     click -> PvPKits.CONFIG.toggleKit(type)
             ));

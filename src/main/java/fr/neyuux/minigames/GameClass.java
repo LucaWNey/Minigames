@@ -4,6 +4,7 @@ import fr.minuskube.inv.SmartInventory;
 import fr.neyuux.minigames.elo.EloDelta;
 import fr.neyuux.minigames.elo.MatchRecord;
 import org.bukkit.entity.Player;
+import org.bukkit.event.player.PlayerInteractEvent;
 
 import java.util.*;
 
@@ -48,7 +49,7 @@ public abstract class GameClass {
 
     public boolean canDropItems() { return false; }
 
-    public boolean canInteractWithBlocks() { return false; }
+    public boolean canInteractWithBlock(PlayerInteractEvent event) { return false; }
 
     public boolean canDamageMobs() { return false; }
 

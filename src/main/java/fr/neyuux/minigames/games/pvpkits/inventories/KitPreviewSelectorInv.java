@@ -11,6 +11,7 @@ import fr.neyuux.minigames.games.pvpkits.PvPKits;
 import fr.neyuux.minigames.games.pvpkits.kits.KitType;
 import fr.neyuux.minigames.items.CustomItemStack;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemFlag;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,6 +49,7 @@ public class KitPreviewSelectorInv implements InventoryProvider {
                     new CustomItemStack(type.getIcon(), 1)
                             .setDisplayName(type.getDisplayName())
                             .setLore(lore)
+                            .addItemFlags(ItemFlag.HIDE_ATTRIBUTES)
                             .build(),
                     click -> {
                         player.closeInventory();

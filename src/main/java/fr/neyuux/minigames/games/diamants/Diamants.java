@@ -19,6 +19,7 @@ import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -118,14 +119,32 @@ public class Diamants extends GameClass implements Teams {
 
     @Override
     public List<String> getScoreboardLines(GamePlayer gamePlayer) {
-        if (currentGame == null || !(gamePlayer instanceof DPlayer)) {
+        if (!(gamePlayer instanceof DPlayer)) {
             return super.getScoreboardLines(gamePlayer);
         }
 
         DPlayer dPlayer = (DPlayer) gamePlayer;
+        GameState state = gameManager.getCurrentState();
+
+        if (currentGame == null || state == GameState.WAITING || state == GameState.STARTING) {
+            String rank = Plugin.getInstance().getEloManager()
+                    .getRankDisplay(dPlayer.getPlayerUuid(), Games.DIAMANTS.name())
+                    .formatShort();
+            return Arrays.asList(
+                    "",
+                    "§fRang : " + rank,
+                    "",
+                    "§fJoueurs : §a" + gameManager.getPlayingPlayers().size(),
+                    "",
+                    "§fExpéditions : §e" + CONFIG.getExpeditionsCount(),
+                    "§8§m------------------",
+                    "§7§oMap by §c§l§oNeyuux_"
+            );
+        }
+
         boolean isGameSpec = dPlayer.isSpectator() || !currentGame.hasParticipant(dPlayer);
 
-        if (gameManager.getCurrentState() == GameState.FINISHED) {
+        if (state == GameState.FINISHED) {
             List<String> lines = new ArrayList<>();
             lines.add("");
 
@@ -139,7 +158,6 @@ public class Diamants extends GameClass implements Teams {
                 } else {
                     lines.add("§fTon coffre : §a" + dPlayer.getChestDiamonds() + " ◆");
                 }
-                lines.add("");
                 return lines;
             }
 
@@ -147,13 +165,13 @@ public class Diamants extends GameClass implements Teams {
             lines.add("");
 
             List<List<DPlayer>> ranking = currentGame.getFinalRanking();
-            String[] colors = {"§6#1 ", "§7#2 ", "§c#3 ", "§8#4 ", "§8#5 "};
+            String[] colors = {"§6#1 ", "§7#2 ", "§c#3 ", "§8#4 ", "§8#5 ", "§8#6 ", "§8#7 "};
             int shown = 0;
 
-            for (int i = 0; i < ranking.size() && shown < 5; i++) {
+            for (int i = 0; i < ranking.size() && shown < 7; i++) {
                 String prefix = (i < colors.length) ? colors[i] : "§8#" + (i + 1) + " ";
                 for (DPlayer dp : ranking.get(i)) {
-                    if (shown >= 5) break;
+                    if (shown >= 7) break;
                     String teamCol = dp.getTeamColor() != null ? dp.getTeamColor() : "§f";
                     lines.add(prefix + teamCol + dp.getName() + " §8: §b" + dp.getChestDiamonds() + "◆");
                     shown++;
@@ -167,7 +185,6 @@ public class Diamants extends GameClass implements Teams {
                     lines.add("§fTon rang : §e#" + myRank + " §7(§b" + dPlayer.getChestDiamonds() + "◆§7)");
                 }
             }
-            lines.add("");
             return lines;
         }
 
@@ -209,7 +226,6 @@ public class Diamants extends GameClass implements Teams {
             }
         }
 
-        lines.add("");
         return lines;
     }
 

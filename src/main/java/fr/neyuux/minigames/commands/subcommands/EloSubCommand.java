@@ -88,7 +88,7 @@ public class EloSubCommand extends MGSubCommand {
         RankDisplay globalPeak = RankDisplay.resolve(global.getPeakPoints(), config, null);
 
         viewer.sendMessage("§8§m----------------------------------------");
-        viewer.sendMessage(Plugin.getPrefix() + "§6§lProfil Elo §8- §f" + profile.getLastName());
+        viewer.sendMessage("§6§lProfil Elo §8- §f" + profile.getLastName());
         viewer.sendMessage(" §8• §fGlobal §8: " + globalRank.formatFull());
         viewer.sendMessage(" §8• §fPic Global §8: " + globalPeak.formatFull());
         viewer.sendMessage(String.format(Locale.US,
@@ -131,7 +131,7 @@ public class EloSubCommand extends MGSubCommand {
         boolean showPodiums = (game == null) || game.isHasPodiums();
 
         viewer.sendMessage("§8§m----------------------------------------");
-        viewer.sendMessage(Plugin.getPrefix() + "§6§lElo " + formatGameTitle(gameId) + " §8- §f" + profile.getLastName());
+        viewer.sendMessage("§6§lElo " + formatGameTitle(gameId) + " §8- §f" + profile.getLastName());
         viewer.sendMessage(" §8• §fRang actuel §8: " + current.formatFull());
         viewer.sendMessage(" §8• §fPic d'Elo §8: " + peak.formatFull());
         String statsLine = String.format(Locale.US,

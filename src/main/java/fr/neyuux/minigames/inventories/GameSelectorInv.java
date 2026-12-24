@@ -11,6 +11,7 @@ import fr.neyuux.minigames.items.CustomItemStack;
 import fr.neyuux.minigames.utils.InventoryUtils;
 import org.bukkit.DyeColor;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemFlag;
 
 public class GameSelectorInv implements InventoryProvider {
 
@@ -34,7 +35,8 @@ public class GameSelectorInv implements InventoryProvider {
 
             CustomItemStack gameItem = new CustomItemStack(game.getIcon(), 1)
                     .setDisplayName(game.getPrefix())
-                    .setLore("", " §8» §7Cliquer pour lancer " + game.getPrefix());
+                    .setLore("", " §8» §7Cliquer pour lancer " + game.getPrefix())
+                    .addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
 
             contents.set(1, col, ClickableItem.of(gameItem.build(), ev -> {
                 Player clicker = (Player) ev.getWhoClicked();

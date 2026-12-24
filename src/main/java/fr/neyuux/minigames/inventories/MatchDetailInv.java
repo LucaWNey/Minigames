@@ -15,6 +15,7 @@ import org.bukkit.DyeColor;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 
 import javax.annotation.Nullable;
@@ -203,6 +204,7 @@ public class MatchDetailInv implements InventoryProvider {
                 .setDisplayName(MatchHistoryInv.formatGamePrefix(this.match.getGameId()) + " §8- §fPartie #" + this.match.getMatchId())
                 .setLore(lore)
                 .addGlowEffect()
+                .addItemFlags(ItemFlag.HIDE_ATTRIBUTES)
                 .build();
     }
 

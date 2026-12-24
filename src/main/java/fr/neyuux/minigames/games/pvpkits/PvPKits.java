@@ -3,6 +3,7 @@ package fr.neyuux.minigames.games.pvpkits;
 import fr.minuskube.inv.SmartInventory;
 import fr.neyuux.minigames.*;
 import fr.neyuux.minigames.enums.GameState;
+import fr.neyuux.minigames.games.pvpkits.enums.CSState;
 import fr.neyuux.minigames.games.pvpkits.enums.GamePhase;
 import fr.neyuux.minigames.games.pvpkits.enums.LobbyStep;
 import fr.neyuux.minigames.games.pvpkits.inventories.PvPKitsConfigInv;
@@ -10,12 +11,14 @@ import fr.neyuux.minigames.games.pvpkits.items.ConfirmKitItem;
 import fr.neyuux.minigames.games.pvpkits.items.LobbyBackBedItem;
 import fr.neyuux.minigames.games.pvpkits.items.SpectatorToggleItem;
 import fr.neyuux.minigames.games.pvpkits.items.TeamKitsChestItem;
+import fr.neyuux.minigames.games.pvpkits.kits.Kit;
 import fr.neyuux.minigames.games.pvpkits.kits.KitType;
 import fr.neyuux.minigames.games.pvpkits.listeners.PvPKitsCombatListener;
 import fr.neyuux.minigames.games.pvpkits.listeners.PvPKitsGameListener;
 import fr.neyuux.minigames.games.pvpkits.listeners.PvPKitsLobbyListener;
 import fr.neyuux.minigames.interfaces.Teams;
 import fr.neyuux.minigames.items.OpComparatorItem;
+import fr.neyuux.minigames.listeners.GlobalListener;
 import fr.neyuux.minigames.teams.GameTeam;
 import fr.neyuux.minigames.teams.GameTeamColor;
 import fr.neyuux.minigames.teams.TeamManager;
@@ -23,8 +26,11 @@ import fr.neyuux.minigames.utils.PotionAttackDamageNerf;
 import fr.neyuux.minigames.utils.Title;
 import lombok.Getter;
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.PlayerInventory;
 
 import javax.annotation.Nullable;
@@ -212,8 +218,11 @@ public class PvPKits extends GameClass implements Teams {
     }
 
     @Override
-    public boolean canInteractWithBlocks() {
-        return true;
+    public boolean canInteractWithBlock(PlayerInteractEvent event) {
+        if (event.getAction() == Action.PHYSICAL) {
+            return GlobalListener.isPressurePlate(event.getClickedBlock());
+        }
+        return this.gameManager.getCurrentState() == GameState.PLAYING;
     }
 
     @Override
@@ -427,9 +436,12 @@ public class PvPKits extends GameClass implements Teams {
         GameState state = gameManager.getCurrentState();
 
         if (this.currentGame == null || state == GameState.WAITING || state == GameState.STARTING) {
-            long readyCount = getPlayingPKPlayers().stream()
+            List<PKPlayer> playingPlayers = getPlayingPKPlayers();
+            long readyCount = playingPlayers.stream()
                     .filter(p -> p.getPKTeam() != null && p.getSelectedKit() != null)
                     .count();
+            int totalPlayers = playingPlayers.size();
+            String readyColor = (totalPlayers > 0 && readyCount == totalPlayers) ? "§a" : "§e";
             String teamLabel = (pkp.getPKTeam() != null) ? pkp.getPKTeam().getFormattedName() : "§7Aucune";
             String kitLabel = (pkp.getSelectedKit() != null) ? pkp.getSelectedKit().getDisplayName() : "§7Aucun";
             String rank = Plugin.getInstance().getEloManager()
@@ -437,12 +449,16 @@ public class PvPKits extends GameClass implements Teams {
                     .formatShort();
             return Arrays.asList(
                     "",
-                    "§fÉquipe : " + teamLabel,
-                    "§fKit : " + kitLabel,
-                    "§fPrêts : §a" + readyCount + "§7/§e" + getPlayingPKPlayers().size(),
-                    "§fForce : §c" + (int) Math.round(CONFIG.getStrengthPercentage()) + "%",
                     "§fRang : " + rank,
                     "",
+                    "§fMode : " + (CONFIG.isRanked() ? "§aClassé" : "§7Non classé"),
+                    "§fPrêts : " + readyColor + readyCount + "/" + totalPlayers,
+                    "",
+                    "§fÉquipe : " + teamLabel,
+                    "§fKit : " + kitLabel,
+                    "",
+                    "§fKits cachés : " + (CONFIG.isHideKits() ? "§aOui" : "§cNon"),
+                    "§8§m------------------",
                     "§b§oMap by §c§l§oNeyuux_"
             );
         }
@@ -452,30 +468,71 @@ public class PvPKits extends GameClass implements Teams {
             lines.add("");
             lines.add("§4§lTop Kills");
             lines.add("");
-            for (PKPlayer top : this.currentGame.getTopKillers(6)) {
+            String[] colors = {"§6#1 ", "§7#2 ", "§c#3 ", "§8#4 ", "§8#5 ", "§8#6 ", "§8#7 "};
+            List<PKPlayer> topKillers = this.currentGame.getTopKillers(7);
+            for (PKPlayer top : topKillers) {
+                int rank = this.currentGame.getKillRank(top);
+                String prefix = (rank >= 1 && rank <= colors.length) ? colors[rank - 1] : "§8#" + rank + " ";
                 String col = (top.getPKTeam() != null) ? top.getPKTeam().getPreset().getPrimaryColor() : "§f";
-                lines.add(" " + col + top.getName() + " §7: §e" + top.getKills());
+                lines.add(prefix + col + top.getName() + " §8: §e" + top.getKills());
             }
-            lines.add("");
+            int myKillRank = this.currentGame.getKillRank(pkp);
+            if (myKillRank != -1) {
+                lines.add("");
+                lines.add("§fToi : §e#" + myKillRank + " §7(§c" + pkp.getKills()
+                        + " kill" + (pkp.getKills() > 1 ? "s" : "") + "§7)");
+            }
+            lines.add("§8§m------------------");
+            lines.add("§b§oMap by §c§l§oNeyuux_");
             return lines;
         }
 
         PKTeam team = pkp.getPKTeam();
-        String teamLine = (team != null) ? team.getFormattedName() : "§7Spectateur";
-        String kitLine = (pkp.getSelectedKit() != null) ? pkp.getSelectedKit().getDisplayName() : "§7-";
-        String csLine = pkp.isAliveInGame() ? pkp.getCsState().getScoreboardLine() : "§7Mort";
+        String playerColor = (team != null) ? team.getPreset().getPrimaryColor() : "§7";
+        String teamLine = (team != null)
+                ? team.getFormattedName() + " §8(" + team.getAlivePlayers().size() + ")"
+                : "§7Spectateur";
+        int aliveTeams = this.currentGame.getAliveTeams().size();
+        int initialTeams = this.currentGame.getParticipatingTeams().size();
+        int alivePlayers = this.currentGame.getAlivePlayers().size();
+        String killsLine = "§fKills : §c" + pkp.getKills()
+                + (team != null ? " §8(" + this.currentGame.getTeamKills(team) + ")" : "");
 
         return Arrays.asList(
                 "",
+                playerColor + "§l" + pkp.getName(),
+                "",
+                "§eTimer : §f" + this.currentGame.getFormattedTimer(),
+                "§fÉquipes : §9§l" + aliveTeams + "/" + initialTeams + " §8(" + alivePlayers + ")",
+                "",
                 "§fÉquipe : " + teamLine,
-                "§fTeams : §9§l" + this.currentGame.getAliveTeams().size() + " §7(" + this.currentGame.getAlivePlayers().size() + ")",
-                "§cKills : §l" + pkp.getKills(),
+                killsLine,
                 "",
-                "§eTimer : " + this.currentGame.getFormattedTimer(),
-                "§fKit : " + kitLine,
-                "§dCapa.Spé. : " + csLine,
-                "",
+                "§fC.S. : " + formatSpecialAbilityLine(pkp),
+                "§8§m------------------",
                 "§b§oMap by §c§l§oNeyuux_"
         );
+    }
+
+    private String formatSpecialAbilityLine(PKPlayer pkp) {
+        if (!pkp.isAliveInGame()) {
+            return "§7Mort";
+        }
+        Kit kit = pkp.getActiveKit();
+        if (kit == null) {
+            return "§7-";
+        }
+        CSState csState = pkp.getCsState();
+        if (csState == CSState.WAITING) {
+            return "§fEn attente";
+        }
+        String rawName = ChatColor.stripColor(kit.getActiveAbilityName());
+        if (rawName == null || rawName.isEmpty()) {
+            rawName = (pkp.getSelectedKit() != null)
+                    ? ChatColor.stripColor(pkp.getSelectedKit().getDisplayName())
+                    : "-";
+        }
+        String stateColor = (csState == CSState.READY) ? "§a" : "§c";
+        return stateColor + rawName;
     }
 }

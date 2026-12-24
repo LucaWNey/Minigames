@@ -36,9 +36,12 @@ public class PvPKitsToggleTeamsInv implements InventoryProvider {
             boolean enabled = PvPKits.CONFIG.isTeamEnabled(preset);
             contents.set(1, cols[i], ClickableItem.of(
                     new CustomItemStack(Material.WOOL, 1, (byte) preset.getWoolData())
-                            .setDisplayName(preset.getPrimaryColor() + "§l" + preset.getDisplayName()
-                                    + " §8: " + (enabled ? "§aActivée" : "§cDésactivée"))
-                            .setLore("§7Cliquer pour " + (enabled ? "§cdésactiver" : "§aactiver") + "§7.")
+                            .setDisplayName(preset.getPrimaryColor() + "§l" + preset.getDisplayName())
+                            .setLore(
+                                    " §8§l| §fStatut : " + (enabled ? "§aActivée" : "§cDésactivée"),
+                                    "",
+                                    " §8» §7Cliquer pour " + (enabled ? "§cdésactiver" : "§aactiver")
+                            )
                             .build(),
                     click -> PvPKits.CONFIG.toggleTeam(preset)
             ));

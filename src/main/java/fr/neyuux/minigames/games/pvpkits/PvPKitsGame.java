@@ -585,6 +585,25 @@ public class PvPKitsGame {
                 .collect(Collectors.toList());
     }
 
+    public int getTeamKills(@Nullable PKTeam team) {
+        if (team == null) return 0;
+        return this.participants.values().stream()
+                .filter(pkp -> pkp.getPKTeam() == team)
+                .mapToInt(PKPlayer::getKills)
+                .sum();
+    }
+
+    public int getKillRank(@Nullable PKPlayer target) {
+        if (target == null || !this.participants.containsKey(target.getPlayerUuid())) {
+            return -1;
+        }
+        int targetKills = target.getKills();
+        long strictlyHigher = this.participants.values().stream()
+                .filter(pkp -> pkp.getKills() > targetKills)
+                .count();
+        return (int) strictlyHigher + 1;
+    }
+
     @Nullable
     public PKPlayer getPKPlayer(UUID uuid) {
         return this.participants.get(uuid);

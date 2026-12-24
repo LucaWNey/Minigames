@@ -11,6 +11,7 @@ import fr.neyuux.minigames.utils.InventoryUtils;
 import org.bukkit.DyeColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemFlag;
 
 public class DParametersInv implements InventoryProvider {
 
@@ -44,6 +45,7 @@ public class DParametersInv implements InventoryProvider {
                         " §8» §aClic gauche : +1",
                         " §8» §cClic droit : -1"
                 )
+                .addItemFlags(ItemFlag.HIDE_ATTRIBUTES)
                 .build(), ev -> {
             int current = config.getExpeditionsCount();
             if (ev.isLeftClick() && current < 10) config.setExpeditionsCount(current + 1);

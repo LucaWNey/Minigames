@@ -68,13 +68,13 @@ public class TopSubCommand extends MGSubCommand {
                 if (!player.isOnline()) return;
 
                 if (entries.isEmpty()) {
-                    player.sendMessage(Plugin.getPrefix() + "§7Aucun joueur classé pour "
+                    player.sendMessage("§7Aucun joueur classé pour "
                             + formatGameTitle(finalGameId) + " §7(page " + finalPage + ").");
                     return;
                 }
 
                 player.sendMessage("§8§m----------------------------------------");
-                player.sendMessage(Plugin.getPrefix() + "§6§lClassement " + formatGameTitle(finalGameId)
+                player.sendMessage("§6§lClassement " + formatGameTitle(finalGameId)
                         + " §7(Page " + finalPage + ")");
                 player.sendMessage("");
 

@@ -1,5 +1,6 @@
 package fr.neyuux.minigames.listeners;
 
+import fr.neyuux.minigames.GameClass;
 import fr.neyuux.minigames.GameListener;
 import fr.neyuux.minigames.GameManager;
 import fr.neyuux.minigames.GamePlayer;
@@ -9,6 +10,8 @@ import fr.neyuux.minigames.utils.HeldItemHider;
 import fr.neyuux.minigames.utils.PacketEnderman;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -200,7 +203,8 @@ public class GlobalListener extends GameListener {
     @EventHandler(priority = EventPriority.LOW)
     public void onInteract(PlayerInteractEvent ev) {
         if (ev.getPlayer().getGameMode() == GameMode.CREATIVE) return;
-        if (isPlaying() && this.gameManager.getGameClass().canInteractWithBlocks()) return;
+        GameClass game = this.gameManager.getGameClass();
+        if (game != null && game.canInteractWithBlock(ev)) return;
 
         if (ev.getAction() == Action.PHYSICAL) {
             // Bloque l'écrasement des cultures et les plaques de pression
@@ -212,6 +216,15 @@ public class GlobalListener extends GameListener {
             // Bloque l'ouverture des coffres, trappes, portes, boutons... sans casser les items en main
             ev.setUseInteractedBlock(Event.Result.DENY);
         }
+    }
+
+    public static boolean isPressurePlate(@Nullable Block block) {
+        if (block == null) return false;
+        Material type = block.getType();
+        return type == Material.STONE_PLATE
+                || type == Material.WOOD_PLATE
+                || type == Material.GOLD_PLATE
+                || type == Material.IRON_PLATE;
     }
 
     @EventHandler

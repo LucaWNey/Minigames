@@ -20,6 +20,7 @@ import org.bukkit.DyeColor;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 
 import javax.annotation.Nullable;
@@ -148,7 +149,8 @@ public class MatchHistoryInv implements InventoryProvider {
                             " §8§l| §7de " + game.getPrefix() + "§7.",
                             "",
                             active ? " §8» §aFiltre actif" : " §8» §eCliquer pour filtrer"
-                    );
+                    )
+                    .addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
             if (active) gameFilter.addGlowEffect();
 
             final String targetGameId = game.name();
@@ -284,7 +286,8 @@ public class MatchHistoryInv implements InventoryProvider {
         CustomItemStack item = new CustomItemStack(icon, amount)
                 .setDisplayName(formatGamePrefix(match.getGameId()) + " §8- " + formatPlaceTag(match.getPlacement())
                         + " §8(#" + match.getMatchId() + ")")
-                .setLore(lore);
+                .setLore(lore)
+                .addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
 
         if (match.getPlacement() == 1) {
             item.addGlowEffect();
