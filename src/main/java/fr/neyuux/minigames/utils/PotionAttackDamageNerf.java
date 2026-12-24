@@ -2,7 +2,6 @@ package fr.neyuux.minigames.utils;
 
 import net.minecraft.server.v1_8_R3.*;
 import org.bukkit.Bukkit;
-import org.bukkit.craftbukkit.v1_8_R3.potion.CraftPotionEffectType;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -85,7 +84,6 @@ public final class PotionAttackDamageNerf extends MobEffectAttackDamage {
             ).c("potion.damageBoost").a(GenericAttributes.ATTACK_DAMAGE, STRENGTH_UUID, 2.5D, 2);
 
             setStaticFinalField(MobEffectList.class.getDeclaredField("INCREASE_DAMAGE"), customStrength);
-            PotionEffectType.registerPotionEffectType(new CraftPotionEffectType(customStrength));
             installed = true;
             if (logger != null) {
                 logger.info("[NMS] Patch dynamique de la Force installé (défaut : +" + VANILLA_BONUS_PERCENT + "% par niveau).");
