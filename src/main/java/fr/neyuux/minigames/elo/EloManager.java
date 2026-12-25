@@ -48,7 +48,7 @@ public class EloManager {
     }
 
     /**
-     * Charge le cache initial des rangs dynamiques (The One / Paragon) en asynchrone.
+     * Recalcule les rangs GLOBAL obsolètes puis charge le cache initial des rangs dynamiques (The One / Paragon).
      */
     public void init() {
         if (!db.isConnected()) {
@@ -56,7 +56,8 @@ public class EloManager {
             return;
         }
 
-        db.runAsync(() -> {
+        db.runWriteAsync(() -> {
+            recalculateAllGlobalRatingsSync();
             refreshDynamicTiersSync(EloConfig.GLOBAL_GAME_ID);
             for (Games game : Games.values()) {
                 if (game != Games.NONE) {
@@ -65,6 +66,45 @@ public class EloManager {
             }
             this.scheduleDisplayRefresh();
         });
+    }
+
+    private void recalculateAllGlobalRatingsSync() {
+        try {
+            Map<UUID, Map<String, RatingRepository.RatingRow>> allByPlayer = ratingRepository.findAllGroupedByPlayer();
+            List<RatingRepository.RatingRow> toUpdate = new ArrayList<>();
+
+            for (Map.Entry<UUID, Map<String, RatingRepository.RatingRow>> entry : allByPlayer.entrySet()) {
+                UUID uuid = entry.getKey();
+                if (profileCache.containsKey(uuid)) continue;
+
+                PlayerEloProfile temp = new PlayerEloProfile(uuid, "Inconnu");
+                for (RatingRepository.RatingRow row : entry.getValue().values()) {
+                    temp.putRating(EloRating.fromRow(row));
+                }
+                RatingRepository.RatingRow previous = entry.getValue().get(EloConfig.GLOBAL_GAME_ID);
+                EloRating updated = temp.recalculateGlobal(config);
+                if (ratingsDiffer(previous, updated)) {
+                    toUpdate.add(updated.toRow());
+                }
+            }
+
+            if (!toUpdate.isEmpty()) {
+                ratingRepository.upsertBatch(toUpdate);
+                getLogger().info("[Elo] " + toUpdate.size() + " classement(s) GLOBAL recalculé(s) sur l'ensemble des mini-jeux.");
+            }
+        } catch (SQLException e) {
+            getLogger().log(Level.WARNING, "[Elo] Impossible de recalculer les classements GLOBAL au démarrage", e);
+        }
+    }
+
+    private boolean ratingsDiffer(@Nullable RatingRepository.RatingRow prev, EloRating next) {
+        if (prev == null) return true;
+        return prev.getRankPoints() != next.getRankPoints()
+                || prev.getPeakPoints() != next.getPeakPoints()
+                || Math.abs(prev.getHiddenMmr() - next.getHiddenMmr()) > 1e-6
+                || prev.getGamesPlayed() != next.getGamesPlayed()
+                || prev.getWins() != next.getWins()
+                || prev.getPodiums() != next.getPodiums();
     }
 
     public boolean isDatabaseConnected() {

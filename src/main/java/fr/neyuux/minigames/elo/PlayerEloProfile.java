@@ -47,7 +47,8 @@ public class PlayerEloProfile {
     }
 
     /**
-     * Recalcule la ligne GLOBAL comme la moyenne des mini-jeux joués (gamesPlayed > 0).
+     * Recalcule la ligne GLOBAL comme la moyenne de tous les mini-jeux définis dans {@link Games}
+     * (y compris ceux non joués, comptés aux valeurs de départ : ex. Fer IV 0 LP).
      */
     public synchronized EloRating recalculateGlobal(EloConfig config) {
         int countedGames = 0;
@@ -57,16 +58,21 @@ public class PlayerEloProfile {
         int totalWins = 0;
         int totalPodiums = 0;
 
-        for (EloRating rating : ratings.values()) {
-            if (EloConfig.GLOBAL_GAME_ID.equals(rating.getGameId())) continue;
-            if (rating.getGamesPlayed() <= 0 && rating.getRankPoints() <= 0) continue;
+        for (Games game : Games.values()) {
+            if (game == Games.NONE) continue;
 
+            EloRating rating = ratings.get(game.name());
             countedGames++;
-            sumPoints += rating.getRankPoints();
-            sumMmr += rating.getHiddenMmr();
-            totalGames += rating.getGamesPlayed();
-            totalWins += rating.getWins();
-            totalPodiums += rating.getPodiums();
+            if (rating != null) {
+                sumPoints += rating.getRankPoints();
+                sumMmr += rating.getHiddenMmr();
+                totalGames += rating.getGamesPlayed();
+                totalWins += rating.getWins();
+                totalPodiums += rating.getPodiums();
+            } else {
+                sumPoints += config.getStartRankPoints();
+                sumMmr += config.getStartHiddenMmr();
+            }
         }
 
         EloRating currentGlobal = ratings.get(EloConfig.GLOBAL_GAME_ID);

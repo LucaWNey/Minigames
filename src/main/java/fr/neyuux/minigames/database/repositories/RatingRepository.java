@@ -45,6 +45,32 @@ public class RatingRepository {
         return map;
     }
 
+    public Map<UUID, Map<String, RatingRow>> findAllGroupedByPlayer() throws SQLException {
+        String sql = "SELECT player_uuid, game_id, rank_points, peak_points, hidden_mmr, games_played, wins, podiums "
+                + "FROM mg_player_ratings";
+        Map<UUID, Map<String, RatingRow>> result = new HashMap<>();
+
+        try (Connection conn = db.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                UUID playerUuid = UUID.fromString(rs.getString("player_uuid"));
+                String gameId = rs.getString("game_id");
+                result.computeIfAbsent(playerUuid, k -> new HashMap<>()).put(gameId, new RatingRow(
+                        playerUuid,
+                        gameId,
+                        rs.getInt("rank_points"),
+                        rs.getInt("peak_points"),
+                        rs.getDouble("hidden_mmr"),
+                        rs.getInt("games_played"),
+                        rs.getInt("wins"),
+                        rs.getInt("podiums")
+                ));
+            }
+        }
+        return result;
+    }
+
     public void upsertBatch(Collection<RatingRow> rows) throws SQLException {
         if (rows == null || rows.isEmpty()) return;
 
