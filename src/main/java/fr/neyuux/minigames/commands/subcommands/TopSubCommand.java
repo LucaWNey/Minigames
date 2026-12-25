@@ -27,7 +27,10 @@ public class TopSubCommand extends MGSubCommand {
 
     @Override
     public void executeCommand(@NonNull Player player, @NonNull String label, @NonNull String[] args) {
-        String gameId = EloConfig.GLOBAL_GAME_ID;
+        Games currentGame = plugin.getGameManager().getCurrentGame();
+        String gameId = (currentGame != null && currentGame != Games.NONE)
+                ? currentGame.name()
+                : EloConfig.GLOBAL_GAME_ID;
         int page = 1;
 
         if (args.length >= 2) {

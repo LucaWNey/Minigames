@@ -217,12 +217,17 @@ public class MatchDetailInv implements InventoryProvider {
         boolean isTarget = participant.getPlayerUuid().equals(this.historyTargetUuid);
         String nameColor = isTarget ? "§e§l" : "§f§l";
 
+        Games game = MatchHistoryInv.parseGame(this.match.getGameId());
+        boolean showTotalDenominator = (game == null) || game.isHasPodiums();
+        String placeLine = " §8• §fClassement §8: " + MatchHistoryInv.formatPlaceTag(participant.getPlacement())
+                + (showTotalDenominator ? " §7/ " + totalPlayers : "");
+
         List<String> lore = new ArrayList<>();
         lore.add("§8§m------------------------");
-        lore.add(" §8• §fClassement §8: " + MatchHistoryInv.formatPlaceTag(participant.getPlacement()) + " §7/ " + totalPlayers);
+        lore.add(placeLine);
 
         if (participant.getTeamId() != null && !participant.getTeamId().isEmpty()) {
-            lore.add(" §8• §fÉquipe §8: §e" + participant.getTeamId());
+            lore.add(" §8• §fÉquipe §8: " + MatchHistoryInv.formatTeamId(this.match.getGameId(), participant.getTeamId()));
         }
 
         if (this.match.isRanked() && cfg != null) {

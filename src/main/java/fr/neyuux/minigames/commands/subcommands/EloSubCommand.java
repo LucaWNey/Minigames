@@ -53,6 +53,13 @@ public class EloSubCommand extends MGSubCommand {
             }
         }
 
+        if (requestedGameId == null) {
+            Games currentGame = plugin.getGameManager().getCurrentGame();
+            if (currentGame != null && currentGame != Games.NONE) {
+                requestedGameId = currentGame.name();
+            }
+        }
+
         final String finalTargetName = targetName;
         final String finalGameId = requestedGameId;
         EloManager eloManager = plugin.getEloManager();

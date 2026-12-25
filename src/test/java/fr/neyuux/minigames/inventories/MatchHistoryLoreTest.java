@@ -148,4 +148,104 @@ class MatchHistoryLoreTest {
         assertEquals("§6§l#1", MatchHistoryInv.formatPlaceTag(1));
         assertEquals("§e#5", MatchHistoryInv.formatPlaceTag(5));
     }
+
+    @Test
+    void pvpkitsPlayerStatsLoreFormatsAllStatsCleanly() {
+        String statsJson = "{"
+                + "\"kit\":\"TOAD\","
+                + "\"kills\":4,"
+                + "\"deaths\":1,"
+                + "\"damage_dealt\":52.5,"
+                + "\"cs_uses\":1,"
+                + "\"survived\":true"
+                + "}";
+
+        List<String> lines = MatchHistoryInv.buildPlayerStatsLore("PVPKITS", statsJson);
+
+        assertTrue(lines.stream().anyMatch(l -> l.contains("Kit") && l.contains("§2§lo")));
+        assertTrue(lines.stream().anyMatch(l -> l.contains("Kills") && l.contains("4")));
+        assertTrue(lines.stream().anyMatch(l -> l.contains("Morts") && l.contains("1")));
+        assertTrue(lines.stream().anyMatch(l -> l.contains("Dégâts infligés") && l.contains("52.5")));
+        assertTrue(lines.stream().anyMatch(l -> l.contains("Utilisations C.S.") && l.contains("1")));
+        assertTrue(lines.stream().anyMatch(l -> l.contains("Statut") && l.contains("Survivant")));
+
+        String deadStatsJson = "{"
+                + "\"kit\":\"NONE\","
+                + "\"kills\":0,"
+                + "\"deaths\":1,"
+                + "\"damage_dealt\":10.0,"
+                + "\"cs_uses\":0,"
+                + "\"survived\":false"
+                + "}";
+        List<String> deadLines = MatchHistoryInv.buildPlayerStatsLore("PVPKITS", deadStatsJson);
+        assertTrue(deadLines.stream().anyMatch(l -> l.contains("Kit") && l.contains("Aucun")));
+        assertTrue(deadLines.stream().anyMatch(l -> l.contains("Dégâts infligés") && l.contains("10") && !l.contains("10.0")));
+        assertTrue(deadLines.stream().anyMatch(l -> l.contains("Statut") && l.contains("Éliminé")));
+    }
+
+    @Test
+    void pvpkitsMetadataLoreHidesDefaultsInListAndShowsAllInDetail() {
+        String defaultMeta = "{"
+                + "\"winning_team\":\"RED\","
+                + "\"strength_pct\":25.0,"
+                + "\"hide_kits\":false,"
+                + "\"total_kills\":8"
+                + "}";
+
+        List<String> detailLines = MatchHistoryInv.buildMatchMetadataLore("PVPKITS", defaultMeta, true);
+        assertTrue(detailLines.stream().anyMatch(l -> l.contains("Équipe gagnante") && l.contains("Rouge")));
+        assertTrue(detailLines.stream().anyMatch(l -> l.contains("Kills totaux") && l.contains("8")));
+        assertTrue(detailLines.stream().anyMatch(l -> l.contains("Force") && l.contains("25%")));
+        assertTrue(detailLines.stream().anyMatch(l -> l.contains("Kits cachés") && l.contains("Non")));
+
+        List<String> listLines = MatchHistoryInv.buildMatchMetadataLore("PVPKITS", defaultMeta, false);
+        assertFalse(listLines.stream().anyMatch(l -> l.contains("Équipe gagnante")));
+        assertFalse(listLines.stream().anyMatch(l -> l.contains("Force")));
+        assertFalse(listLines.stream().anyMatch(l -> l.contains("Kits cachés")));
+        assertTrue(listLines.stream().anyMatch(l -> l.contains("Kills (partie)") && l.contains("8")));
+
+        String customMeta = "{"
+                + "\"winning_team\":\"DRAW\","
+                + "\"strength_pct\":40.5,"
+                + "\"hide_kits\":true,"
+                + "\"total_kills\":12"
+                + "}";
+        List<String> customDetail = MatchHistoryInv.buildMatchMetadataLore("PVPKITS", customMeta, true);
+        assertTrue(customDetail.stream().anyMatch(l -> l.contains("Vainqueur") && l.contains("Égalité")));
+        assertTrue(customDetail.stream().anyMatch(l -> l.contains("Force") && l.contains("40.5%")));
+        assertTrue(customDetail.stream().anyMatch(l -> l.contains("Kits cachés") && l.contains("Oui")));
+
+        List<String> customList = MatchHistoryInv.buildMatchMetadataLore("PVPKITS", customMeta, false);
+        assertTrue(customList.stream().anyMatch(l -> l.contains("Force") && l.contains("40.5%")));
+        assertTrue(customList.stream().anyMatch(l -> l.contains("Kits cachés") && l.contains("Oui")));
+        assertTrue(customList.stream().anyMatch(l -> l.contains("Kills (partie)") && l.contains("12")));
+    }
+
+    @Test
+    void pvpkitsTeamFormattingAndMalformedJsonSafety() {
+        assertEquals(DyeColor.RED, Games.PVPKITS.getColor());
+        assertFalse(Games.PVPKITS.isHasPodiums());
+        assertEquals("§4Rouge", MatchHistoryInv.formatTeamId("PVPKITS", "RED"));
+        assertEquals("§8Gris Foncé", MatchHistoryInv.formatTeamId("PVPKITS", "DARK_GRAY"));
+        assertEquals("§eCUSTOM", MatchHistoryInv.formatTeamId("PVPKITS", "CUSTOM"));
+        assertEquals("§eRED", MatchHistoryInv.formatTeamId("DIAMANTS", "RED"));
+
+        String weirdStats = "{"
+                + "\"kit\":123,"
+                + "\"kills\":\"abc\","
+                + "\"deaths\":null,"
+                + "\"damage_dealt\":\"bad\","
+                + "\"cs_uses\":false,"
+                + "\"survived\":\"yes\""
+                + "}";
+        assertTrue(MatchHistoryInv.buildPlayerStatsLore("PVPKITS", weirdStats).isEmpty());
+
+        String weirdMeta = "{"
+                + "\"winning_team\":null,"
+                + "\"strength_pct\":\"bad\","
+                + "\"hide_kits\":1,"
+                + "\"total_kills\":\"oops\""
+                + "}";
+        assertTrue(MatchHistoryInv.buildMatchMetadataLore("PVPKITS", weirdMeta, true).isEmpty());
+    }
 }

@@ -13,6 +13,8 @@ import fr.neyuux.minigames.Plugin;
 import fr.neyuux.minigames.database.repositories.MatchRepository;
 import fr.neyuux.minigames.elo.EloConfig;
 import fr.neyuux.minigames.elo.RankDisplay;
+import fr.neyuux.minigames.games.pvpkits.PKTeamPreset;
+import fr.neyuux.minigames.games.pvpkits.kits.KitType;
 import fr.neyuux.minigames.items.CustomItemStack;
 import fr.neyuux.minigames.utils.InventoryUtils;
 import org.bukkit.Bukkit;
@@ -240,7 +242,7 @@ public class MatchHistoryInv implements InventoryProvider {
         lore.add(" §8• §fMode §8: " + (match.isRanked() ? "§aClassé" : "§7Non classé"));
 
         if (match.getTeamId() != null && !match.getTeamId().isEmpty()) {
-            lore.add(" §8• §fÉquipe §8: §e" + match.getTeamId());
+            lore.add(" §8• §fÉquipe §8: " + formatTeamId(match.getGameId(), match.getTeamId()));
         }
 
         if (match.isRanked()) {
@@ -248,9 +250,11 @@ public class MatchHistoryInv implements InventoryProvider {
             lore.add(formatEloLine(match.getPointsAfter(), match.getPointsDelta(), cfg));
         }
 
-        // 2. Podium (+ placement du joueur s'il est hors podium)
+        boolean hasPodiums = (game == null) || game.isHasPodiums();
+
+        // 2. Podium / Classement (+ placement du joueur s'il est hors top 3)
         lore.add("");
-        lore.add("§6§lPodium :");
+        lore.add(hasPodiums ? "§6§lPodium :" : "§6§lClassement :");
         if (match.getPodium().isEmpty()) {
             lore.add(" §8• §7Non disponible");
         } else {
@@ -269,7 +273,7 @@ public class MatchHistoryInv implements InventoryProvider {
 
         if (match.getPlacement() > 3) {
             lore.add(" §8• §fPlacement de " + this.targetName + " §8: §e#" + match.getPlacement()
-                    + " §7/ " + match.getPlayerCount());
+                    + (hasPodiums ? " §7/ " + match.getPlayerCount() : ""));
         }
 
         // 3. Statistiques spécifiques au mini-jeu (JSON)
@@ -298,7 +302,7 @@ public class MatchHistoryInv implements InventoryProvider {
     private List<String> buildGameSpecificLore(String gameId, @Nullable String statsJson, @Nullable String metadataJson) {
         List<String> lines = new ArrayList<>();
         lines.addAll(buildPlayerStatsLore(gameId, statsJson));
-        if (Games.DIAMANTS.name().equalsIgnoreCase(gameId)) {
+        if (Games.DIAMANTS.name().equalsIgnoreCase(gameId) || Games.PVPKITS.name().equalsIgnoreCase(gameId)) {
             lines.addAll(buildMatchMetadataLore(gameId, metadataJson, false));
         }
         return lines;
@@ -308,12 +312,41 @@ public class MatchHistoryInv implements InventoryProvider {
     private static Integer readInt(JsonObject obj, String key) {
         if (obj == null || !obj.has(key)) return null;
         JsonElement el = obj.get(key);
-        if (el == null || el.isJsonNull() || !el.isJsonPrimitive()) return null;
+        if (el == null || el.isJsonNull() || !el.isJsonPrimitive() || !el.getAsJsonPrimitive().isNumber()) return null;
         try {
             return el.getAsInt();
         } catch (Exception e) {
             return null;
         }
+    }
+
+    @Nullable
+    private static Double readDouble(JsonObject obj, String key) {
+        if (obj == null || !obj.has(key)) return null;
+        JsonElement el = obj.get(key);
+        if (el == null || el.isJsonNull() || !el.isJsonPrimitive() || !el.getAsJsonPrimitive().isNumber()) return null;
+        try {
+            double val = el.getAsDouble();
+            return Double.isFinite(val) ? val : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    @Nullable
+    private static Boolean readBoolean(JsonObject obj, String key) {
+        if (obj == null || !obj.has(key)) return null;
+        JsonElement el = obj.get(key);
+        if (el == null || el.isJsonNull() || !el.isJsonPrimitive() || !el.getAsJsonPrimitive().isBoolean()) return null;
+        return el.getAsBoolean();
+    }
+
+    @Nullable
+    private static String readString(JsonObject obj, String key) {
+        if (obj == null || !obj.has(key)) return null;
+        JsonElement el = obj.get(key);
+        if (el == null || el.isJsonNull() || !el.isJsonPrimitive() || !el.getAsJsonPrimitive().isString()) return null;
+        return el.getAsString();
     }
 
     static List<String> buildPlayerStatsLore(String gameId, @Nullable String statsJson) {
@@ -353,6 +386,34 @@ public class MatchHistoryInv implements InventoryProvider {
             Integer roundsSurvived = readInt(stats, "rounds_survived");
             if (roundsSurvived != null) {
                 lines.add(" §8• §fManches survécues §8: §e" + roundsSurvived);
+            }
+            return lines;
+        }
+
+        if (Games.PVPKITS.name().equalsIgnoreCase(gameId)) {
+            String kit = readString(stats, "kit");
+            if (kit != null && !kit.isEmpty()) {
+                lines.add(" §8• §fKit §8: " + formatKitName(kit));
+            }
+            Integer kills = readInt(stats, "kills");
+            if (kills != null) {
+                lines.add(" §8• §fKills §8: §c" + kills);
+            }
+            Integer deaths = readInt(stats, "deaths");
+            if (deaths != null) {
+                lines.add(" §8• §fMorts §8: §7" + deaths);
+            }
+            Double damageDealt = readDouble(stats, "damage_dealt");
+            if (damageDealt != null) {
+                lines.add(" §8• §fDégâts infligés §8: §6" + formatDecimal(damageDealt));
+            }
+            Integer csUses = readInt(stats, "cs_uses");
+            if (csUses != null) {
+                lines.add(" §8• §fUtilisations C.S. §8: §d" + csUses);
+            }
+            Boolean survived = readBoolean(stats, "survived");
+            if (survived != null) {
+                lines.add(" §8• §fStatut §8: " + (survived ? "§aSurvivant" : "§cÉliminé"));
             }
             return lines;
         }
@@ -414,6 +475,33 @@ public class MatchHistoryInv implements InventoryProvider {
             return lines;
         }
 
+        if (Games.PVPKITS.name().equalsIgnoreCase(gameId)) {
+            if (detailView) {
+                String winningTeam = readString(meta, "winning_team");
+                if (winningTeam != null && !winningTeam.isEmpty()) {
+                    if ("DRAW".equalsIgnoreCase(winningTeam)) {
+                        lines.add(" §8• §fVainqueur §8: §cÉgalité");
+                    } else {
+                        lines.add(" §8• §fÉquipe gagnante §8: " + formatTeamId(gameId, winningTeam));
+                    }
+                }
+            }
+            Integer totalKills = readInt(meta, "total_kills");
+            if (totalKills != null) {
+                String label = detailView ? "Kills totaux" : "Kills (partie)";
+                lines.add(" §8• §f" + label + " §8: §c" + totalKills);
+            }
+            Double strengthPct = readDouble(meta, "strength_pct");
+            if (strengthPct != null && (detailView || Math.abs(strengthPct - 25.0) > 1e-6)) {
+                lines.add(" §8• §fForce §8: §c" + formatDecimal(strengthPct) + "%");
+            }
+            Boolean hideKits = readBoolean(meta, "hide_kits");
+            if (hideKits != null && (detailView || hideKits)) {
+                lines.add(" §8• §fKits cachés §8: " + (hideKits ? "§aOui" : "§cNon"));
+            }
+            return lines;
+        }
+
         // Affichage générique automatique pour les futurs mini-jeux en vue détaillée
         if (detailView) {
             for (Map.Entry<String, JsonElement> entry : meta.entrySet()) {
@@ -423,6 +511,35 @@ public class MatchHistoryInv implements InventoryProvider {
             }
         }
         return lines;
+    }
+
+    static String formatTeamId(String gameId, String teamId) {
+        if (Games.PVPKITS.name().equalsIgnoreCase(gameId)) {
+            try {
+                PKTeamPreset preset = PKTeamPreset.valueOf(teamId.toUpperCase(Locale.ROOT));
+                return preset.getPrimaryColor() + preset.getDisplayName();
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        return "§e" + teamId;
+    }
+
+    private static String formatKitName(String kitId) {
+        if ("NONE".equalsIgnoreCase(kitId)) {
+            return "§7Aucun";
+        }
+        try {
+            return KitType.valueOf(kitId.toUpperCase(Locale.ROOT)).getDisplayName();
+        } catch (IllegalArgumentException e) {
+            return "§e" + kitId;
+        }
+    }
+
+    private static String formatDecimal(double value) {
+        if (Math.abs(value - Math.rint(value)) < 1e-6) {
+            return String.valueOf((long) Math.rint(value));
+        }
+        return String.format(Locale.US, "%.1f", value);
     }
 
     static String formatEloLine(int pointsAfter, int pointsDelta, EloConfig cfg) {
